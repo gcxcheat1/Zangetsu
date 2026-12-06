@@ -440,11 +440,12 @@ class ViewerProfileHomeScreen extends StatelessWidget {
                     Expanded(
                       child: ClipRRect(
                         borderRadius: BorderRadius.circular(10),
-                        child: item.posterUrl != null &&
-                                item.posterUrl!.isNotEmpty
+                        child: item.cover != null &&
+                                item.cover!.isNotEmpty
                             ? CachedNetworkImage(
-                                imageUrl: item.posterUrl!,
-                                cacheManager: AppImageCache.instance,
+                                imageUrl: item.cover!,
+                                httpHeaders: item.coverHeaders,
+                                cacheManager: AppImageCache.manager,
                                 fit: BoxFit.cover,
                                 width: 96,
                                 errorWidget: (_, _, _) => Container(
