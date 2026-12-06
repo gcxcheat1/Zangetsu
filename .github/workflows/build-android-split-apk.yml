@@ -12,6 +12,19 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
+      - name: Free disk space
+        run: |
+          sudo rm -rf \
+            /usr/share/dotnet \
+            /opt/ghc \
+            /usr/local/.ghcup \
+            /usr/share/swift \
+            /usr/local/share/boost \
+            /opt/hostedtoolcache/CodeQL \
+            /usr/local/share/chromium \
+            /usr/local/lib/node_modules
+          df -h
+
       - uses: actions/checkout@v4
 
       - name: Set up Java
@@ -47,13 +60,13 @@ jobs:
       - name: Upload ARMv7 APK
         uses: actions/upload-artifact@v4
         with:
-          name: genjutsu-armeabi-v7a-release
+          name: akatsuki-armeabi-v7a-release
           path: build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk
           retention-days: 30
 
       - name: Upload ARM64-v8a APK
         uses: actions/upload-artifact@v4
         with:
-          name: genjutsu-arm64-v8a-release
+          name: akatsuki-arm64-v8a-release
           path: build/app/outputs/flutter-apk/app-arm64-v8a-release.apk
           retention-days: 30
