@@ -351,7 +351,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get couldNotExportLogs => 'تعذّر تصدير السجلات';
 
   @override
-  String get logsShareSubject => 'سجلات Genjutsu';
+  String get logsShareSubject => 'سجلات Akatsuki';
 
   @override
   String get signInSubtitle => 'زامن قائمتك وسجلك ومتابعة المشاهدة';
@@ -426,7 +426,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get presenceButtonLabel => 'Button label';
 
   @override
-  String get presenceButtonLabelHint => 'Open in Genjutsu';
+  String get presenceButtonLabelHint => 'Open in Akatsuki';
 
   @override
   String get presenceShowWhenPaused => 'Show when paused';
@@ -1063,7 +1063,7 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
-  String get bootErrorTitle => 'لم يكتمل تشغيل Genjutsu';
+  String get bootErrorTitle => 'لم يكتمل تشغيل Akatsuki';
 
   @override
   String get bootErrorBody =>
@@ -1077,10 +1077,10 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get resetAppDataBody =>
-      'سيؤدي هذا إلى مسح ما حفظه Genjutsu على هذا الجهاز ليبدأ من جديد.\n\nلن يُمس حسابك ولا ما زُمن إلى السحابة — سجّل الدخول من جديد وستعود مكتبتك.';
+      'سيؤدي هذا إلى مسح ما حفظه Akatsuki على هذا الجهاز ليبدأ من جديد.\n\nلن يُمس حسابك ولا ما زُمن إلى السحابة — سجّل الدخول من جديد وستعود مكتبتك.';
 
   @override
-  String get resetAppDataDone => 'أغلق Genjutsu تمامًا ثم افتحه من جديد.';
+  String get resetAppDataDone => 'أغلق Akatsuki تمامًا ثم افتحه من جديد.';
 
   @override
   String get detailsCopied => 'نُسخت التفاصيل — أرسلها إلينا';
@@ -1509,7 +1509,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get inAppMiniPlayerSubtitle =>
-      'Keep watching while browsing Genjutsu. Pinch to resize.';
+      'Keep watching while browsing Akatsuki. Pinch to resize.';
 
   @override
   String get autoPictureInPicture => 'صورة داخل صورة تلقائيًا';
@@ -1617,7 +1617,7 @@ class AppLocalizationsAr extends AppLocalizations {
       'أوقف Material You لتختار اللون بنفسك';
 
   @override
-  String get downloadsZangetsu => 'التنزيلات › Genjutsu';
+  String get downloadsZangetsu => 'التنزيلات › Akatsuki';
 
   @override
   String get removableDrive => 'وحدة تخزين قابلة للإزالة';
@@ -2351,7 +2351,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get openZangetsuOnYourNphoneAndScan =>
-      'افتح Genjutsu على\nهاتفك وامسح الرمز';
+      'افتح Akatsuki على\nهاتفك وامسح الرمز';
 
   @override
   String get noApp => 'ليس لديك التطبيق؟';
@@ -2411,7 +2411,7 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String
   get onTheZangetsuAppOnYourPhoneOpenNPairATVAndEnterThisCodeOrScanTheQR =>
-      'في تطبيق Genjutsu على هاتفك، افتح\n«إقران تلفاز» وأدخل هذا الرمز — أو امسح رمز QR.';
+      'في تطبيق Akatsuki على هاتفك، افتح\n«إقران تلفاز» وأدخل هذا الرمز — أو امسح رمز QR.';
 
   @override
   String get signingIn => 'جارٍ تسجيل الدخول…';
@@ -2437,7 +2437,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get openZangetsuOnYourTVAndSignInWithYourPhoneToSeeIt =>
-      'افتح Genjutsu على تلفازك وسجّل الدخول بهاتفك لتظهر له.';
+      'افتح Akatsuki على تلفازك وسجّل الدخول بهاتفك لتظهر له.';
 
   @override
   String get abcd2345 => 'ABCD 2345';
@@ -2481,7 +2481,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get reopenZangetsuToSeeRestoredLibrarySources =>
-      'أعد فتح Genjutsu لرؤية المكتبة والمصادر المستعادة.';
+      'أعد فتح Akatsuki لرؤية المكتبة والمصادر المستعادة.';
 
   @override
   String get saveToAFile => 'حفظ في ملف';
@@ -2701,7 +2701,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get noSourcesInThisRepo => 'لا توجد مصادر في هذا المستودع.';
 
   @override
-  String get zangetsuProviders => 'مزوّدات Genjutsu';
+  String get zangetsuProviders => 'مزوّدات Akatsuki';
 
   @override
   String get addRepo => 'إضافة مستودع';
@@ -2806,7 +2806,7 @@ class AppLocalizationsAr extends AppLocalizations {
       'افتح إعدادات هذا المصدر الخاصة (مثل الخادم واللغة)';
 
   @override
-  String get addZangetsuRepo => 'إضافة مستودع Genjutsu';
+  String get addZangetsuRepo => 'إضافة مستودع Akatsuki';
 
   @override
   String get theProviderWillBeRemovedFromYourInstalledSources =>
@@ -4078,7 +4078,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get appIconBlurb =>
-      'الأيقونة على شاشتك الرئيسية. يُغلق Genjutsu عند تغييرها — لأن Android يحتاج إلى تبديل مُشغّل التطبيقات.';
+      'الأيقونة على شاشتك الرئيسية. يُغلق Akatsuki عند تغييرها — لأن Android يحتاج إلى تبديل مُشغّل التطبيقات.';
 
   @override
   String useTheIcon(String label) {
@@ -4087,7 +4087,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get useTheIconBody =>
-      'سيُغلق Genjutsu ليطبّق Android الأيقونة الجديدة. افتحه مجددًا من شاشتك الرئيسية بعد ذلك.\n\nإذا كان Genjutsu داخل مجلد أو على شريط التحميل، فقد تحتاج إلى إضافته من جديد.';
+      'سيُغلق Akatsuki ليطبّق Android الأيقونة الجديدة. افتحه مجددًا من شاشتك الرئيسية بعد ذلك.\n\nإذا كان Akatsuki داخل مجلد أو على شريط التحميل، فقد تحتاج إلى إضافته من جديد.';
 
   @override
   String get animRise => 'صعود';
@@ -4167,7 +4167,7 @@ class AppLocalizationsAr extends AppLocalizations {
       'فشل النسخ الاحتياطي في السحابة. تحقق من اتصالك — إن استمر الفشل، فقد لا يكون مخزن النسخ الاحتياطي في السحابة مُهيّأً بعد.';
 
   @override
-  String get savedToDownloadsZangetsu => 'حُفظ في التنزيلات › Genjutsu';
+  String get savedToDownloadsZangetsu => 'حُفظ في التنزيلات › Akatsuki';
 
   @override
   String restoreFailed(String error) {
@@ -4180,7 +4180,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get backupScreenBlurb =>
-      'احفظ مصادرك وقائمتك وإعداداتك — في ملف على جهازك أو في حساب Genjutsu. والاستعادة تضيف العناصر المفقودة فقط؛ ولا تحذف ما لديك إطلاقًا.';
+      'احفظ مصادرك وقائمتك وإعداداتك — في ملف على جهازك أو في حساب Akatsuki. والاستعادة تضيف العناصر المفقودة فقط؛ ولا تحذف ما لديك إطلاقًا.';
 
   @override
   String get includeInTheBackup => 'تضمين في النسخة الاحتياطية';
@@ -4250,7 +4250,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get couldnTOpenInstaller =>
-      'تعذّر فتح المُثبِّت. فعّل «تثبيت التطبيقات غير المعروفة» لـ Genjutsu في إعدادات النظام ثم أعد المحاولة.';
+      'تعذّر فتح المُثبِّت. فعّل «تثبيت التطبيقات غير المعروفة» لـ Akatsuki في إعدادات النظام ثم أعد المحاولة.';
 
   @override
   String get downloadFailedCheckConnection =>
@@ -4413,7 +4413,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get lnreader => 'LNReader';
 
   @override
-  String get zangetsu => 'Genjutsu';
+  String get zangetsu => 'Akatsuki';
 
   @override
   String get cloudStream => 'CloudStream';
@@ -5732,7 +5732,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get keepDownloadsPrivateSubtitle =>
-      'تبقى تنزيلات الفيديو الجديدة داخل Genjutsu بدل مجلد التنزيلات. وتُحذف عند إلغاء تثبيت Genjutsu. أما الفصول والملفات المصدَّرة فلا تتأثر.';
+      'تبقى تنزيلات الفيديو الجديدة داخل Akatsuki بدل مجلد التنزيلات. وتُحذف عند إلغاء تثبيت Akatsuki. أما الفصول والملفات المصدَّرة فلا تتأثر.';
 
   @override
   String get mangaPageTranslationTitle => 'Translate page';
@@ -5873,7 +5873,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get mangaTranslationRestartRequiredMessage =>
-      'Close and reopen Genjutsu to finish setting up on-device OCR, then try again.';
+      'Close and reopen Akatsuki to finish setting up on-device OCR, then try again.';
 
   @override
   String get mangaTranslationSearchLanguages => 'Search languages';

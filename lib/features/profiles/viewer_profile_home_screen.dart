@@ -4,6 +4,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 
 import '../../core/cache/app_image_cache.dart';
 import '../../core/di/injector.dart';
+import '../../core/models/media_item.dart';
 import '../../core/models/watch_status.dart';
 import '../../core/playback/list_status_store.dart';
 import '../../core/playback/my_list.dart';
@@ -13,6 +14,7 @@ import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text.dart';
 import '../auth/auth_cubit.dart';
 import '../companion/companion_settings_screen.dart';
+import '../detail/detail_screen.dart';
 import '../settings/settings_screen.dart';
 import 'viewer_profile_editor_screen.dart';
 import 'viewer_profiles_screen.dart';
@@ -85,21 +87,23 @@ class ViewerProfileHomeScreen extends StatelessWidget {
         builder: (context, _) {
           final profile = _profiles.activeProfile;
           final saved = myList?.all() ?? [];
-          final inProgress = statuses == null
-              ? 0
+          final watchingItems = statuses == null
+              ? const <MediaItem>[]
               : saved
                     .where(
                       (item) => statuses.statusOf(item) == WatchStatus.watching,
                     )
-                    .length;
-          final completed = statuses == null
-              ? 0
+                    .toList(growable: false);
+          final completedItems = statuses == null
+              ? const <MediaItem>[]
               : saved
                     .where(
                       (item) =>
                           statuses.statusOf(item) == WatchStatus.completed,
                     )
-                    .length;
+                    .toList(growable: false);
+          final inProgress = watchingItems.length;
+          final completed = completedItems.length;
           return Center(
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 760),
@@ -184,6 +188,14 @@ class ViewerProfileHomeScreen extends StatelessWidget {
                         Divider(height: 1, color: AppColors.hairline),
                         const SizedBox(height: 22),
                         _featureGrid(context),
+                        if (watchingItems.isNotEmpty) ...[
+                          const SizedBox(height: 28),
+                          _statusShelf(context, 'In progress', watchingItems),
+                        ],
+                        if (completedItems.isNotEmpty) ...[
+                          const SizedBox(height: 24),
+                          _statusShelf(context, 'Completed', completedItems),
+                        ],
                       ],
                     ),
                   ),
@@ -388,6 +400,89 @@ class ViewerProfileHomeScreen extends StatelessWidget {
       _stat('$saved', 'My List'),
       _stat('$inProgress', 'In progress'),
       _stat('$completed', 'Completed'),
+    ],
+  );
+
+  Widget _statusShelf(
+    BuildContext context,
+    String title,
+    List<MediaItem> items,
+  ) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Text(
+        title,
+        style: AppText.headline.copyWith(
+          color: AppColors.textPrimary,
+          fontWeight: FontWeight.w700,
+        ),
+      ),
+      const SizedBox(height: 12),
+      SizedBox(
+        height: 168,
+        child: ListView.separated(
+          scrollDirection: Axis.horizontal,
+          itemCount: items.length,
+          separatorBuilder: (_, _) => const SizedBox(width: 10),
+          itemBuilder: (context, index) {
+            final item = items[index];
+            return GestureDetector(
+              onTap: () => Navigator.of(context).push<void>(
+                MaterialPageRoute<void>(
+                  builder: (_) => DetailScreen(item: item),
+                ),
+              ),
+              child: SizedBox(
+                width: 96,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(10),
+                        child: item.posterUrl != null &&
+                                item.posterUrl!.isNotEmpty
+                            ? CachedNetworkImage(
+                                imageUrl: item.posterUrl!,
+                                cacheManager: AppImageCache.instance,
+                                fit: BoxFit.cover,
+                                width: 96,
+                                errorWidget: (_, _, _) => Container(
+                                  color: AppColors.surface,
+                                  alignment: Alignment.center,
+                                  child: const Icon(
+                                    Icons.movie_outlined,
+                                    color: AppColors.textTertiary,
+                                  ),
+                                ),
+                              )
+                            : Container(
+                                color: AppColors.surface,
+                                alignment: Alignment.center,
+                                child: const Icon(
+                                  Icons.movie_outlined,
+                                  color: AppColors.textTertiary,
+                                ),
+                              ),
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      item.title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppText.caption.copyWith(
+                        color: AppColors.textSecondary,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
+        ),
+      ),
     ],
   );
 

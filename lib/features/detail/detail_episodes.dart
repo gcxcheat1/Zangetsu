@@ -128,7 +128,7 @@ class _EpisodesTab extends StatefulWidget {
 }
 
 class _EpisodesTabState extends State<_EpisodesTab> {
-  bool _grid = false;
+  bool _grid = DetailPrefs.gridEpisodesDefault;
 
   /// Starts from the Behaviour setting — newest-first on every detail screen
   /// when on. The list button still flips it; that only lasts this visit.

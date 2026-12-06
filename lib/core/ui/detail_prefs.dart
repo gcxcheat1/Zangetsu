@@ -7,8 +7,10 @@ import 'package:watch_app/core/hive/safe_box.dart';
 class DetailPrefs {
   static const String boxName = 'ui_prefs';
   static const String _reverseKey = 'reverseEpisodesDefault';
+  static const String _gridKey = 'gridEpisodesDefault';
 
   static bool reverseEpisodesDefault = false;
+  static bool gridEpisodesDefault = false;
 
   static Future<Box> _open() async => Hive.isBoxOpen(boxName)
       ? Hive.box(boxName)
@@ -17,10 +19,16 @@ class DetailPrefs {
   static Future<void> init() async {
     final box = await _open();
     reverseEpisodesDefault = box.get(_reverseKey, defaultValue: false) as bool;
+    gridEpisodesDefault = box.get(_gridKey, defaultValue: false) as bool;
   }
 
   static Future<void> setReverseEpisodesDefault(bool value) async {
     reverseEpisodesDefault = value;
     await (await _open()).put(_reverseKey, value);
+  }
+
+  static Future<void> setGridEpisodesDefault(bool value) async {
+    gridEpisodesDefault = value;
+    await (await _open()).put(_gridKey, value);
   }
 }

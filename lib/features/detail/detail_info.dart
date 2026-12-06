@@ -121,8 +121,8 @@ class _ChipTabs extends StatelessWidget {
   const _ChipTabs({
     required this.controller,
     required this.labels,
-    required this.trailingLabel,
-    required this.trailingIcon,
+    this.trailingLabel,
+    this.trailingIcon,
   });
 
   final TabController controller;
@@ -130,9 +130,9 @@ class _ChipTabs extends StatelessWidget {
   /// The leading chips, in tab order.
   final List<String> labels;
 
-  /// The last tab, shown on the right edge.
-  final String trailingLabel;
-  final IconData trailingIcon;
+  /// Optional last tab, shown on the right edge.
+  final String? trailingLabel;
+  final IconData? trailingIcon;
 
   @override
   Widget build(BuildContext context) {
@@ -168,13 +168,15 @@ class _ChipTabs extends StatelessWidget {
                       ],
                     ],
                   ),
-                  const SizedBox(width: 8),
-                  _TabChip(
-                    label: trailingLabel,
-                    icon: trailingIcon,
-                    selected: current == labels.length,
-                    onTap: () => controller.animateTo(labels.length),
-                  ),
+                  if (trailingLabel != null) ...[
+                    const SizedBox(width: 8),
+                    _TabChip(
+                      label: trailingLabel!,
+                      icon: trailingIcon,
+                      selected: current == labels.length,
+                      onTap: () => controller.animateTo(labels.length),
+                    ),
+                  ],
                 ],
               ),
             ),

@@ -399,7 +399,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       return;
     }
     await SharePlus.instance.share(
-      ShareParams(files: [XFile(file.path)], subject: 'Genjutsu logs'),
+      ShareParams(files: [XFile(file.path)], subject: 'Akatsuki logs'),
     );
   }
 
@@ -1249,14 +1249,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
         await _push(const PrivacySettingsScreen());
         if (mounted) setState(() {});
       },
-    ),
-    _SettingsEntry(
-      section: SettingsSection.advanced,
-      icon: Icons.bug_report_outlined,
-      title: l10n.shareLogs,
-      subtitle: l10n.shareLogsSubtitle,
-      keywords: 'logs share diagnostic debug bug report crash',
-      onTap: _sendLogReport,
     ),
     // About — a single destination holding the app info, contributors,
     // social links, updates, beta toggle and support (so the section opens

@@ -4709,7 +4709,7 @@ class _MangaReaderScreenState extends State<MangaReaderScreen>
         headers: page.headers ?? const {},
       );
       final bytes = await file.readAsBytes();
-      final name = 'Genjutsu_${DateTime.now().millisecondsSinceEpoch}';
+      final name = 'Akatsuki_${DateTime.now().millisecondsSinceEpoch}';
       try {
         await Gal.putImageBytes(bytes, name: name);
       } on GalException {

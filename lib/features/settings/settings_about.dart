@@ -15,9 +15,7 @@ class AboutSettingsScreen extends StatefulWidget {
 
 class _AboutSettingsScreenState extends State<AboutSettingsScreen> {
   static const String _instagramUrl = 'https://instagram.com/alvi_fps';
-  static const String _telegramUrl = 'https://t.me/+9mQlsdvDlo83Mjk1';
   static const String _discordUrl = kDiscordInviteUrl;
-  static const String _githubUrl = 'https://github.com/gcxcheat1/Zangetsu';
 
   Future<void> _open(String url) async {
     final uri = Uri.parse(url);
@@ -51,22 +49,10 @@ class _AboutSettingsScreenState extends State<AboutSettingsScreen> {
                 onTap: () => _open(_instagramUrl),
               ),
               SettingsTile(
-                icon: Icons.send_rounded,
-                title: context.l10n.telegram,
-                subtitle: context.l10n.communityChat,
-                onTap: () => _open(_telegramUrl),
-              ),
-              SettingsTile(
                 icon: Icons.discord,
                 title: context.l10n.discord,
                 subtitle: context.l10n.joinTheServer,
                 onTap: () => _open(_discordUrl),
-              ),
-              SettingsTile(
-                icon: Icons.code_rounded,
-                title: context.l10n.github,
-                subtitle: context.l10n.viewTheSourceCode,
-                onTap: () => _open(_githubUrl),
               ),
             ],
           ),
@@ -157,7 +143,7 @@ class _DeveloperRow extends StatelessWidget {
         child: InkWell(
           borderRadius: BorderRadius.circular(14),
           onTap: () async {
-            final uri = Uri.parse('https://github.com/gcxcheat1');
+            final uri = Uri.parse('https://github.com/alvifps');
             if (!await launchUrl(uri, mode: LaunchMode.externalApplication)) {
               await launchUrl(uri, mode: LaunchMode.platformDefault);
             }
@@ -185,7 +171,7 @@ class _DeveloperRow extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'gcxcheat1',
+                        'alvifps',
                         style: AppText.headline.copyWith(
                           color: AppColors.textPrimary,
                           fontWeight: FontWeight.w700,

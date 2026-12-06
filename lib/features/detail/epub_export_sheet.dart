@@ -254,7 +254,7 @@ class _EpubExportBodyState extends State<_EpubExportBody> {
       return;
     }
 
-    final show = 'Genjutsu/${ChapterDownloadStore.safeName(widget.showTitle)}';
+    final show = 'Akatsuki/${ChapterDownloadStore.safeName(widget.showTitle)}';
     final saved = await _publish(written, show);
     if (!mounted) return;
     setState(() => _exporting = false);

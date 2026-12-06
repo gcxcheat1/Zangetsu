@@ -667,8 +667,8 @@ class _DetailViewState extends State<_DetailView>
 
   late final TabController _tabController = TabController(
     animationDuration: Duration.zero,
-    initialIndex: widget.initialTab.clamp(0, 2),
-    length: 3,
+    initialIndex: widget.initialTab.clamp(0, 1),
+    length: 2,
     vsync: this,
   );
 
@@ -3010,8 +3010,6 @@ class _DetailViewState extends State<_DetailView>
           filmTitle: detail.title,
           hasScheduledVideos: detail.hasScheduledVideos,
         ),
-        // ── Comments: not built yet ─────────────────────────────────────────
-        _emptyTab(Icons.forum_outlined, context.l10n.watchComingSoon),
       ],
     );
 
@@ -3347,8 +3345,6 @@ class _DetailViewState extends State<_DetailView>
                                 ? context.l10n.movie
                                 : context.l10n.episodes),
                     ],
-                    trailingLabel: context.l10n.watchComments,
-                    trailingIcon: Icons.forum_outlined,
                   ),
                   tint: ThemeController.adaptiveColour ? _tint : null,
                 ),

@@ -45,7 +45,7 @@ class _LocalModeScreen extends StatelessWidget {
       appBar: AppBar(
         backgroundColor: AppColors.bg,
         title: Text(
-          isTv ? 'Genjutsu' : context.l10n.guest,
+          isTv ? 'Akatsuki' : context.l10n.guest,
           style: AppText.title,
         ),
       ),

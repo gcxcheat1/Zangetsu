@@ -50,17 +50,17 @@ class AppIconService {
   static const List<AppIconOption> options = [
     AppIconOption(
       id: 'crescent',
-      label: 'Genjutsu',
+      label: 'Akatsuki',
       asset: 'assets/icon/preview_crescent.png',
     ),
     AppIconOption(
       id: 'default',
-      label: 'Katana',
+      label: 'Akatsuki Cloud',
       asset: 'assets/icon/preview_default.png',
     ),
     AppIconOption(
       id: 'classic',
-      label: 'Classic',
+      label: 'Genjutsu',
       asset: 'assets/icon/preview_classic.png',
     ),
   ];

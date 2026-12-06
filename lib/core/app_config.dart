@@ -1,12 +1,12 @@
 /// Single source of truth for the product name. Final rename = one
 /// find/replace on the token `WATCH_APP` across the repo, plus a bundle-id
 /// rename (`flutter pub run rename` or manual android/ios edits).
-const String kAppName = 'Genjutsu';
+const String kAppName = 'Akatsuki';
 
 /// Running app version shown in Settings/About. Populated from the real build
 /// (PackageInfo) at boot so it never goes stale; this literal is just the
 /// pre-boot fallback.
-String kAppVersion = '1.0.0';
+String kAppVersion = '9.9.9';
 
 /// Build number behind [kAppVersion], e.g. `13108`. Kept separate because
 /// [kAppVersion] is user-facing (Settings shows `v2.0.0`) and goes out as the
@@ -25,7 +25,7 @@ const int kManifestSchemaVersion = 2;
 /// Community Discord invite. Lived in two places (the launch community sheet
 /// and Settings → About) and drifted — the sheet's copy went stale and expired.
 /// One const now, so refreshing the invite is a single edit here.
-const String kDiscordInviteUrl = 'https://discord.gg/hey6vz9kg6';
+const String kDiscordInviteUrl = 'https://discord.gg/yGsq734uR5';
 
 /// Where "Send report" posts the diagnostic log — the Cloudflare Worker in
 /// `cloudflare/log-intake/` (see its README to deploy). No path, no trailing

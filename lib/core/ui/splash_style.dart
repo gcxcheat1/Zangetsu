@@ -28,8 +28,8 @@ class SplashStyle {
 
   /// [defaultId] first, so the picker leads with what a fresh install wears.
   static const List<SplashStyleOption> options = [
-    SplashStyleOption(id: 'bankai', label: 'Bankai'),
-    SplashStyleOption(id: 'wordmark', label: 'Wordmark'),
+    SplashStyleOption(id: 'bankai', label: 'Screen 1'),
+    SplashStyleOption(id: 'wordmark', label: 'Screen 2'),
   ];
 
   /// Falls back to [defaultId] for anything unknown, so a build that drops an

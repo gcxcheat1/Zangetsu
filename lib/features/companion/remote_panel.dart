@@ -520,7 +520,7 @@ class RemotePanel extends StatelessWidget {
                       ? (playing
                             ? 'Now playing'
                             : browsing
-                            ? 'Browsing Genjutsu'
+                            ? 'Browsing Akatsuki'
                             : status)
                       : status,
                   style: AppText.caption.copyWith(

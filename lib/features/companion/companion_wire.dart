@@ -40,11 +40,11 @@ const companionPairingVersion = 2;
 
 /// Error the TV returns to a phone that still sends a version-1 proof.
 const companionOldPhoneError =
-    'Update Genjutsu on this phone to pair with the TV.';
+    'Update Akatsuki on this phone to pair with the TV.';
 
 /// Error a phone shows when the TV still speaks pairing version 1.
 const companionOldTvError =
-    'Update Genjutsu on the TV to pair with this phone.';
+    'Update Akatsuki on the TV to pair with this phone.';
 
 /// Pairing nonce sent by the TV: 32 random bytes as lowercase hex.
 final companionNoncePattern = RegExp(r'^[0-9a-f]{64}$');
