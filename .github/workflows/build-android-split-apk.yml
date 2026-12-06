@@ -1,3 +1,4 @@
+
 name: Build Android Split APKs (ARMv7 & ARM64)
 
 on:
@@ -11,9 +12,13 @@ jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 60
+
     steps:
-      - name: Free disk space
+      - name: Free Disk Space
         run: |
+          echo "Disk before cleanup:"
+          df -h
+
           sudo rm -rf \
             /usr/share/dotnet \
             /opt/ghc \
@@ -21,11 +26,16 @@ jobs:
             /usr/share/swift \
             /usr/local/share/boost \
             /opt/hostedtoolcache/CodeQL \
-            /usr/local/share/chromium \
-            /usr/local/lib/node_modules
+            /usr/local/share/chromium
+
+          sudo apt-get clean
+          docker system prune -af || true
+
+          echo "Disk after cleanup:"
           df -h
 
-      - uses: actions/checkout@v4
+      - name: Checkout
+        uses: actions/checkout@v4
 
       - name: Set up Java
         uses: actions/setup-java@v4
@@ -38,7 +48,7 @@ jobs:
         with:
           flutter-version: "3.44.7"
           channel: stable
-          cache: true
+          cache: false
 
       - name: Install dependencies
         run: flutter pub get
@@ -49,24 +59,44 @@ jobs:
       - name: Run download tests
         run: flutter test test/core/download/ test/download/
 
-      - name: Build ARMv7 and ARM64 split APKs
+      - name: Check Disk Before Build
+        run: |
+          echo "Available disk space:"
+          df -h
+          df -i
+
+      - name: Build ARMv7 and ARM64 Split APKs
         env:
           ZANGETSU_NO_DISCORD: "1"
-        run: >
-          flutter build apk --release
-          --split-per-abi
-          --target-platform android-arm,android-arm64
+        run: |
+          flutter build apk --release \
+            --split-per-abi \
+            --target-platform android-arm,android-arm64
+
+      - name: Rename APK Outputs
+        run: |
+          mkdir -p artifacts
+
+          cp build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk \
+            artifacts/Akatsuki-ARMv7.apk
+
+          cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk \
+            artifacts/Akatsuki-ARM64.apk
+
+          ls -lh artifacts/
 
       - name: Upload ARMv7 APK
         uses: actions/upload-artifact@v4
         with:
-          name: akatsuki-armeabi-v7a-release
-          path: build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk
+          name: Akatsuki-ARMv7-Release
+          path: artifacts/Akatsuki-ARMv7.apk
           retention-days: 30
+          if-no-files-found: error
 
-      - name: Upload ARM64-v8a APK
+      - name: Upload ARM64 APK
         uses: actions/upload-artifact@v4
         with:
-          name: akatsuki-arm64-v8a-release
-          path: build/app/outputs/flutter-apk/app-arm64-v8a-release.apk
+          name: Akatsuki-ARM64-Release
+          path: artifacts/Akatsuki-ARM64.apk
           retention-days: 30
+          if-no-files-found: error
