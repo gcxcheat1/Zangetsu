@@ -5,7 +5,7 @@ import Flutter
 import ImageIO
 import UIKit
 
-/// AVKit-based Apple TV player: stock transport chrome plus Zangetsu hooks
+/// AVKit-based Apple TV player: stock transport chrome plus Genjutsu hooks
 /// (`transportBarCustomMenuItems`, `contextualActions`, Episodes tab,
 /// Up Next content proposal). See Apple's "Customizing the tvOS Playback Experience".
 private final class StartupArtworkRequestDelegate: NSObject, URLSessionTaskDelegate, Sendable {
@@ -361,7 +361,7 @@ final class TvSystemPlayerViewController: AVPlayerViewController, AVPlayerViewCo
         captionWindow?.rootViewController?.view.bringSubviewToFront(captionHost)
     }
 
-    /// Apply Zangetsu Captions Styling (PlaybackPrefs) to the overlay.
+    /// Apply Genjutsu Captions Styling (PlaybackPrefs) to the overlay.
     private func applyCaptionAppearance() {
         let size = max(18, 36 * CGFloat(max(0.5, captionScale)))
         captionFont = Self.resolveFont(

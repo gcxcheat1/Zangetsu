@@ -60,8 +60,6 @@ import '../home/cubit/home_cubit.dart';
 import '../../l10n/ui_strings.dart';
 import '../../core/ui/subtitle_language_picker.dart';
 import '../../core/theme/app_text.dart';
-import '../../core/update/update_service.dart';
-import '../update/update_dialog.dart';
 import '../../core/ui/app_dialog.dart';
 import '../../core/ui/settings_widgets.dart';
 import '../../core/ui/settings_search_target.dart';
@@ -70,12 +68,9 @@ import '../../core/tv/tv_list_focusable.dart';
 
 import '../../core/ui/dock_visibility.dart';
 import '../../core/ui/team_section.dart';
-import '../auth/account_screen.dart';
 import 'contributors_screen.dart';
 import 'donate_screen.dart';
 import '../auth/auth_cubit.dart';
-import '../watch_together/ui/watch_party_lobby_screen.dart';
-import '../watch_together/watch_together_controller.dart';
 import '../profiles/viewer_profiles_screen.dart';
 import '../onboarding/how_it_works.dart';
 import '../notify/subscriptions_screen.dart';
@@ -405,7 +400,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       return;
     }
     await SharePlus.instance.share(
-      ShareParams(files: [XFile(file.path)], subject: 'Zangetsu logs'),
+      ShareParams(files: [XFile(file.path)], subject: 'Genjutsu logs'),
     );
   }
 
@@ -742,7 +737,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   title: 'Profiles',
                   subtitle: 'Watching as ${profile.name}',
                 ),
-                _accountTile(auth),
                 // Build every account entry; .single would throw if the
                 // section ever holds more than one.
                 for (final entry in services) entry.toTile(),
@@ -767,15 +761,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
       ),
     );
   }
-
-  SettingsTile _accountTile(AuthState auth) => SettingsTile(
-    icon: Icons.manage_accounts_outlined,
-    title: AccountScreen.title,
-    subtitle: auth.isLoggedIn
-        ? AccountScreen.statusLabel(context, auth)
-        : 'Sign in to sync',
-    onTap: () => _push(const AccountScreen()),
-  );
 
   /// A plain grey value shown at the row's trailing edge (before the chevron).
   /// Used for e.g. "Rows", "Off", "2 linked".
@@ -889,23 +874,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
         if (mounted) setState(() {});
       },
     ),
-    if (WatchTogetherController.isEnabled)
-      _SettingsEntry(
-        section: SettingsSection.watchParty,
-        icon: Icons.groups_2_outlined,
-        title: l10n.watchParty,
-        subtitle: l10n.watchPartySubtitle,
-        keywords: 'watch party together',
-        onTap: () {
-          if (sl<AuthCubit>().state.user == null) {
-            ScaffoldMessenger.of(
-              context,
-            ).showSnackBar(SnackBar(content: Text(l10n.signInToWatchTogether)));
-            return;
-          }
-          _push(const WatchPartyLobbyScreen());
-        },
-      ),
     // Sources
     _SettingsEntry(
       section: SettingsSection.sources,
@@ -1529,23 +1497,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 iconAccent: items.isEmpty && i == 0,
               ),
           ],
-        ),
-      );
-    }
-    if ([
-      AccountScreen.title,
-      l10n.syncLibraryToCloud,
-      l10n.backupAndRestore,
-      l10n.pairATV,
-      l10n.signIn,
-      l10n.logOut,
-      'cloud sync library upload backup restore account',
-    ].any((label) => label.toLowerCase().contains(q))) {
-      out.insert(
-        0,
-        BlocBuilder<AuthCubit, AuthState>(
-          builder: (context, auth) =>
-              SettingsCard(children: [_accountTile(auth)]),
         ),
       );
     }

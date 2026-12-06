@@ -486,7 +486,7 @@ class DiscordRpc {
             appText: DiscordConfig.appName,
           );
     var buttonLabel = presenceButtonLabel;
-    if (buttonLabel.isEmpty) buttonLabel = 'Open in Zangetsu';
+    if (buttonLabel.isEmpty) buttonLabel = 'Open in Genjutsu';
     _current = DiscordActivity(
       name: discordSourceLine(
         nameSrc,
@@ -539,7 +539,7 @@ class DiscordRpc {
     if (revision != _presenceRevision || !_allowed) return;
     _current = DiscordActivity(
       name: DiscordConfig.appName,
-      type: 0, // Playing → "Playing Zangetsu"
+      type: 0, // Playing → "Playing Genjutsu"
       details: (browsingShowsTitle && title != null)
           ? 'Looking at $title'
           : 'Browsing',

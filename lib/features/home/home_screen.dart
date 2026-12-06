@@ -50,7 +50,6 @@ import '../../core/zmode/zmode_prefs.dart';
 import '../../l10n/l10n.dart';
 import '../../core/announce/announcement.dart';
 import '../announce/announcement_sheet.dart';
-import '../community/community_sheet.dart';
 import '../downloads/downloads_screen.dart';
 import '../notify/subscriptions_screen.dart';
 import '../reader/manga_reader_screen.dart';
@@ -60,7 +59,6 @@ import '../sources/aniyomi_repo_tab.dart' show kAniyomiReposBoxName;
 import '../sources/providers_hub_screen.dart';
 import '../sources/source_picker_row_actions.dart';
 import '../sources/zangetsu_sources_screen.dart';
-import '../update/update_dialog.dart';
 import 'continue_section.dart';
 import '../../core/ui/placement_slide.dart';
 import 'my_list_screen.dart';
@@ -86,7 +84,6 @@ import '../../core/ui/row_skeleton.dart';
 import '../../core/ui/source_switcher.dart';
 import '../../core/ui/states.dart';
 import '../auth/auth_cubit.dart';
-import '../auth/reconnect.dart';
 import '../detail/detail_screen.dart';
 import '../history/history_screen.dart';
 import '../player/episode_player_route.dart';
@@ -241,8 +238,6 @@ class _HomeViewState extends State<_HomeView> {
     _updateChecked = true;
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       if (!mounted) return;
-      await maybeShowUpdateDialog(context);
-      if (mounted) await maybeShowCommunitySheet(context);
       if (mounted) await maybeShowAnnouncement(context);
     });
     _checkSourceUpdates();
@@ -924,7 +919,7 @@ class _HomeViewState extends State<_HomeView> {
           final splitHeader = constraints.maxWidth < 520;
           final brand = edgeBanner
               ? IconButton(
-                  tooltip: 'Zangetsu',
+                  tooltip: 'Genjutsu',
                   onPressed: () => _openHomeCataloguePicker(),
                   icon: Image.asset(
                     'assets/icon/logo_mark.png',
@@ -1507,65 +1502,9 @@ class _HomeViewState extends State<_HomeView> {
     });
   }
 
-  /// Shown at the top of Home when the session lapsed — cloud sync is silently
-  /// off until the user reconnects. Tapping re-authenticates in place (no logout
-  /// / no wipe) and then refreshes Home to surface the freshly-synced rows.
-  Widget _reconnectBanner() {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-      child: Material(
-        color: AppColors.accentSoft,
-        borderRadius: BorderRadius.circular(14),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(14),
-          onTap: () async {
-            final ok = await showReconnectDialog(context) ?? false;
-            if (ok && mounted) context.read<HomeCubit>().load();
-          },
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-            child: Row(
-              children: [
-                Icon(
-                  Icons.sync_problem_rounded,
-                  color: AppColors.accent,
-                  size: 20,
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(context.l10n.reconnectToSync, style: AppText.body),
-                      Text(
-                        'Your session expired — tap to sign in and sync your library.',
-                        style: AppText.caption,
-                      ),
-                    ],
-                  ),
-                ),
-                Icon(
-                  Icons.chevron_right_rounded,
-                  color: AppColors.textSecondary,
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     if (sl<AppMode>().isTv) return const HomeScreenTv();
-    // Local Continue Watching/Reading stays visible signed out; cloud sync
-    // still needs an account.
-    final authState = context.watch<AuthCubit>().state;
-    final loggedIn = authState.isLoggedIn;
-    // Session lapsed (logged-in from cache only) → cloud sync is silently off.
-    final needsReconnect = loggedIn && authState.needsReconnect;
-
     return BlocListener<ActiveSourceCubit, String>(
       listenWhen: (prev, curr) => prev != curr,
       listener: (context, _) {
@@ -1692,10 +1631,6 @@ class _HomeViewState extends State<_HomeView> {
                           },
                         ),
                       ),
-
-                      // ── Reconnect banner (session lapsed → sync is off) ───────
-                      if (needsReconnect)
-                        SliverToBoxAdapter(child: _reconnectBanner()),
 
                       // ── The arrangement ─────────────────────────────────────
                       // state.rows is the merged view of this load: the local

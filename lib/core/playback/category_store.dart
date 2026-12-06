@@ -2,14 +2,11 @@ import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 import 'package:hive/hive.dart';
-import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestClient;
 import 'package:watch_app/core/hive/safe_box.dart';
 import 'package:watch_app/core/hive/hive_key.dart';
 
 import '../models/media_item.dart';
 import '../profiles/profile_scope.dart';
-import '../supabase/cloud_postgrest.dart';
-import '../supabase/supabase_service.dart';
 
 /// One user-made category ("Persona", "Gym"). [id] is stable and never shown —
 /// renaming changes [name] only, so assignments survive a rename.
@@ -72,74 +69,25 @@ String _uuidV4() {
   return '${hex(0, 4)}-${hex(4, 6)}-${hex(6, 8)}-${hex(8, 10)}-${hex(10, 16)}';
 }
 
-/// Reads and writes the two cloud tables that back categories. Thin on
-/// purpose — the store owns the logic, this owns the wire.
+/// Inert transport seam: guest-only builds have no cloud backend.
 class CategoryRemote {
-  CategoryRemote(
-    SupabaseService service, {
-    PostgrestClient? vpsClient,
-    String? Function()? accessToken,
-  }) : _cloud = CloudPostgrest(
-         service,
-         vpsClient: vpsClient,
-         accessToken: accessToken,
-       );
-
-  final CloudPostgrest _cloud;
+  CategoryRemote([Object? service, {Object? vpsClient, Object? accessToken}]);
 
   Future<List<Map<String, dynamic>>> categoriesFor(
     String uid, {
     String? profileId,
-  }) async {
-    final table = profileId == null
-        ? 'list_categories'
-        : 'profile_list_categories';
-    var query = _cloud.from(table).select().eq('user_key', uid);
-    if (profileId != null) query = query.eq('profile_id', profileId);
-    final res = await query;
-    return (res as List).cast<Map<String, dynamic>>();
-  }
+  }) async => const [];
 
   Future<List<Map<String, dynamic>>> assignmentsFor(
     String uid, {
     String? profileId,
-  }) async {
-    final table = profileId == null
-        ? 'mylist_categories'
-        : 'profile_mylist_categories';
-    var query = _cloud.from(table).select().eq('user_key', uid);
-    if (profileId != null) query = query.eq('profile_id', profileId);
-    final res = await query;
-    return (res as List).cast<Map<String, dynamic>>();
-  }
+  }) async => const [];
 
-  Future<void> upsertCategory(Map<String, dynamic> row) => _cloud
-      .from(
-        row['profile_id'] == null
-            ? 'list_categories'
-            : 'profile_list_categories',
-      )
-      .upsert(row);
+  Future<void> upsertCategory(Map<String, dynamic> row) async {}
 
-  Future<void> deleteCategory(String uid, String id, {String? profileId}) =>
-      _cloud
-          .from(
-            profileId == null ? 'list_categories' : 'profile_list_categories',
-          )
-          .delete()
-          .match({
-            'user_key': uid,
-            'id': id,
-            ...?profileId == null ? null : {'profile_id': profileId},
-          });
+  Future<void> deleteCategory(String uid, String id, {String? profileId}) async {}
 
-  Future<void> addAssignment(Map<String, dynamic> row) => _cloud
-      .from(
-        row['profile_id'] == null
-            ? 'mylist_categories'
-            : 'profile_mylist_categories',
-      )
-      .upsert(row);
+  Future<void> addAssignment(Map<String, dynamic> row) async {}
 
   Future<void> removeAssignment(
     String uid,
@@ -147,18 +95,7 @@ class CategoryRemote {
     String itemId,
     String categoryId, {
     String? profileId,
-  }) => _cloud
-      .from(
-        profileId == null ? 'mylist_categories' : 'profile_mylist_categories',
-      )
-      .delete()
-      .match({
-        'user_key': uid,
-        'source_id': sourceId,
-        'item_id': itemId,
-        'category_id': categoryId,
-        ...?profileId == null ? null : {'profile_id': profileId},
-      });
+  }) async {}
 }
 
 /// The user's own categories for My List, and which titles are in them.

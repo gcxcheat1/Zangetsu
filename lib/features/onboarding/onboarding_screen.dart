@@ -185,12 +185,6 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   Timer? _introTimer;
   List<String> _posters = const [];
 
-  /// The account screen only appears when sign-in exists and nobody is signed
-  /// in already (or when replaying from Settings).
-  bool get _needsAccount =>
-      sl.isRegistered<AuthCubit>() &&
-      (widget.replay || !sl<AuthCubit>().state.isLoggedIn);
-
   @override
   void initState() {
     super.initState();
@@ -203,11 +197,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     // there's nothing to ask).
     _introTimer = Timer(const Duration(milliseconds: 1500), () {
       if (!mounted) return;
-      if (_needsAccount) {
-        setState(() => _introDone = true);
-      } else {
-        _complete();
-      }
+      // Guest-only build: no account step — go straight into the app.
+      _complete();
     });
   }
 
@@ -296,13 +287,10 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 fit: StackFit.expand,
                 children: [...previous, ?current],
               ),
-              child: _introDone
-                  ? OnbAccountPage(
-                      key: const ValueKey('account'),
-                      active: true,
-                      onNext: _complete,
-                    )
-                  : const OnbBrandPage(key: ValueKey('intro'), active: true),
+              child: const OnbBrandPage(
+                key: ValueKey('intro'),
+                active: true,
+              ),
             ),
           ),
         ],

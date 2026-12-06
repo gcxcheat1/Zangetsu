@@ -51,7 +51,6 @@ import '../../core/stremio/stremio_ref.dart';
 import '../../core/zmode/playback_resolver.dart';
 import '../../core/zmode/source_matcher.dart';
 import '../../core/zmode/zmode_ids.dart';
-import '../watch_together/model/room_state.dart';
 import 'color_profiles.dart';
 import 'shader_presets.dart';
 import 'subtitle_font_service.dart';
@@ -59,6 +58,10 @@ import 'subtitle_style.dart' show libassOutline;
 import 'player_lifecycle.dart';
 import 'playback_failover.dart';
 import 'player_engine_fallback.dart';
+
+/// Watch Together was removed in the guest-only build. The enum stays so the
+/// player's transport guards keep their shape, but it is always [none].
+enum RoomRole { none, host, client }
 
 /// The mpv video output (renderer) to create the player with, from the user's
 /// Video renderer setting.
@@ -3886,7 +3889,7 @@ class PlayerCubit extends Cubit<PlayerState> {
         _toast("Couldn't capture the frame");
         return false;
       }
-      final name = 'Zangetsu_${DateTime.now().millisecondsSinceEpoch}';
+      final name = 'Genjutsu_${DateTime.now().millisecondsSinceEpoch}';
       // Saving needs no runtime permission on Android 10+; on older Android /
       // iOS the first attempt throws accessDenied — request, then retry once.
       try {
@@ -4241,7 +4244,7 @@ class PlayerCubit extends Cubit<PlayerState> {
         position: _lastPos,
         duration: _lastDur,
         playing: !_discordPaused,
-        // Friend tapping "Open in Zangetsu" lands on this exact title (or the
+        // Friend tapping "Open in Genjutsu" lands on this exact title (or the
         // install page without the app). Same anime/movie call as episode
         // enrichment so the link's type hint matches.
         openUrl: ShareLink.watchUrl(

@@ -3,12 +3,9 @@ import 'package:watch_app/core/hive/safe_box.dart';
 import 'package:watch_app/core/hive/hive_key.dart';
 
 import 'package:hive/hive.dart';
-import 'package:supabase_flutter/supabase_flutter.dart'
-    show PostgrestClient, PostgrestQueryBuilder;
 
 import '../privacy/incognito_mode.dart';
 import '../profiles/profile_scope.dart';
-import '../supabase/cloud_postgrest.dart';
 import '../supabase/supabase_service.dart';
 
 class HistoryEntry {
@@ -58,126 +55,40 @@ class HistoryEntry {
       : (position.inMilliseconds / duration.inMilliseconds).clamp(0.0, 1.0);
 }
 
-/// Thin transport seam over the cloud `history` table, injectable so
-/// [WatchHistory]'s throttle/flush logic is unit-testable without a live
-/// backend. When no VPS client is supplied, it uses Supabase for rollback builds.
+/// Inert transport seam: guest-only builds have no cloud backend.
 class HistoryRemote {
-  HistoryRemote(
-    SupabaseService service, {
-    PostgrestClient? vpsClient,
-    String? Function()? accessToken,
-  }) : _cloud = CloudPostgrest(
-         service,
-         vpsClient: vpsClient,
-         accessToken: accessToken,
-       );
-
-  final CloudPostgrest _cloud;
-
-  PostgrestQueryBuilder _from(String table) => _cloud.from(table);
+  HistoryRemote([Object? service, {Object? vpsClient, Object? accessToken}]);
 
   static const int pageSize = 200;
-  static const int _seedPageSize = 1000;
-  static const String _historyColumns =
-      'source_id,show_id,show_title,cover,cover_headers,show_url,category,episode_id,episode_number,episode_url,position_ms,duration_ms,updated_at,mal_id';
 
-  Future<void> upsert(Map<String, dynamic> row) async {
-    final profileId = row['profile_id'] as String?;
-    final table = profileId == null ? 'history' : 'profile_history';
-    final conflict = profileId == null
-        ? 'user_key,source_id,show_id'
-        : 'user_key,profile_id,source_id,show_id';
-    await _from(table).upsert(row, onConflict: conflict);
-  }
+  Future<void> upsert(Map<String, dynamic> row) async {}
 
   Future<Map<String, dynamic>?> getFor(
     String userKey, {
     String? profileId,
     required String sourceId,
     required String showId,
-  }) async {
-    final table = profileId == null ? 'history' : 'profile_history';
-    var query = _from(table)
-        .select(_historyColumns)
-        .eq('user_key', userKey)
-        .eq('source_id', sourceId)
-        .eq('show_id', showId);
-    if (profileId != null) query = query.eq('profile_id', profileId);
-    final row = await query.maybeSingle();
-    return (row as Map?)?.cast<String, dynamic>();
-  }
+  }) async => null;
 
   Future<void> deleteRow(
     String userKey,
     String sourceId,
     String showId, {
     String? profileId,
-  }) async {
-    final table = profileId == null ? 'history' : 'profile_history';
-    await _from(table).delete().match({
-      'user_key': userKey,
-      'source_id': sourceId,
-      'show_id': showId,
-      'profile_id': ?profileId,
-    });
-  }
+  }) async {}
 
-  /// Delete EVERY history row for [userKey] — used by "Clear history" so it
-  /// can't sync back on the next pull.
-  Future<void> deleteAllFor(String userKey, {String? profileId}) async {
-    final table = profileId == null ? 'history' : 'profile_history';
-    var query = _from(table).delete().eq('user_key', userKey);
-    if (profileId != null) query = query.eq('profile_id', profileId);
-    await query;
-  }
+  Future<void> deleteAllFor(String userKey, {String? profileId}) async {}
 
   Future<List<Map<String, dynamic>>> listFor(
     String userKey, {
     String? profileId,
-  }) async {
-    final table = profileId == null ? 'history' : 'profile_history';
-    final rows = <Map<String, dynamic>>[];
-    var offset = 0;
-    while (true) {
-      var query = _from(
-        table,
-      ).select('source_id,show_id,updated_at').eq('user_key', userKey);
-      if (profileId != null) query = query.eq('profile_id', profileId);
-      final page =
-          (await query
-                      .order('source_id')
-                      .order('show_id')
-                      .range(offset, offset + _seedPageSize - 1)
-                  as List)
-              .cast<Map<String, dynamic>>();
-      if (page.isEmpty) break;
-      rows.addAll(page);
-      offset += page.length;
-      if (page.length < _seedPageSize) break;
-    }
-    return rows;
-  }
+  }) async => const [];
 
-  /// shortcut: offset pages may drift during concurrent cloud edits; switch to
-  /// keyset cursors if users observe skipped rows while scrolling.
   Future<List<Map<String, dynamic>>> pageFor(
     String userKey, {
     String? profileId,
     required int offset,
-  }) async {
-    final table = profileId == null ? 'history' : 'profile_history';
-    var query = _from(table).select(_historyColumns).eq('user_key', userKey);
-    if (profileId != null) query = query.eq('profile_id', profileId);
-    final page =
-        (await query
-                    .order('updated_at', ascending: false)
-                    .order('source_id')
-                    .order('show_id')
-                    .range(offset, offset + pageSize - 1)
-                as List)
-            .cast<Map<String, dynamic>>();
-    return page;
-  }
+  }) async => const [];
 }
 
 /// Continue Watching, backed by Hive for instant local reads and synced to

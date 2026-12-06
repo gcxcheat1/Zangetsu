@@ -59,7 +59,7 @@ class DownloadManager extends ChangeNotifier {
   final Map<String, TorrentDownloadProgress> torrentProgress = {};
 
   static const String boxName = 'downloads';
-  static const String _sharedDir = 'Zangetsu';
+  static const String _sharedDir = 'Genjutsu';
 
   /// When a source clearly supplies both cuts, keep only the selected one.
   /// Single-cut and unlabelled lists stay untouched; language tracks on a
@@ -1024,6 +1024,11 @@ class DownloadManager extends ChangeNotifier {
     }
     if (dest != VideoDestination.publicDownloads) {
       // privateStorage: the remuxed file is already in app-documents.
+      return publish;
+    }
+    if (publish.endsWith('.ts')) {
+      // Remux failed: keep the .ts in app storage instead of dropping a stray
+      // stream file (and its show folder) into the user's Downloads.
       return publish;
     }
     try {

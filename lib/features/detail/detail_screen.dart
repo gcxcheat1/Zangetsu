@@ -406,11 +406,12 @@ class DetailScreen extends StatelessWidget {
     super.key,
     required this.item,
     this.prefer,
-    this.initialTab = 0,
+    this.initialTab = 1,
   });
   final MediaItem item;
 
   /// Which page opens first: 0 Overview, 1 Episodes (or Chapters), 2 Comments.
+  /// Episodes is the default — opening a title is usually about pressing play.
   final int initialTab;
 
   /// Read this title from a specific metadata catalogue. Set when it was
@@ -483,7 +484,7 @@ class _CueDetailRoute extends PageRouteBuilder<void>
 // ─────────────────────────────────────────────────────────────────────────────
 
 class _DetailView extends StatefulWidget {
-  const _DetailView({required this.item, this.prefer, this.initialTab = 0});
+  const _DetailView({required this.item, this.prefer, this.initialTab = 1});
   final MediaItem item;
   final int initialTab;
 

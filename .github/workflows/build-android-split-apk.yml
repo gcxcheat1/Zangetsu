@@ -30,6 +30,9 @@ jobs:
       - name: Install dependencies
         run: flutter pub get
 
+      - name: Analyze app sources
+        run: flutter analyze lib --no-fatal-infos --no-fatal-warnings
+
       - name: Run download tests
         run: flutter test test/core/download/ test/download/
 
@@ -44,13 +47,13 @@ jobs:
       - name: Upload ARMv7 APK
         uses: actions/upload-artifact@v4
         with:
-          name: zangetsu-armeabi-v7a-release
+          name: genjutsu-armeabi-v7a-release
           path: build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk
           retention-days: 30
 
       - name: Upload ARM64-v8a APK
         uses: actions/upload-artifact@v4
         with:
-          name: zangetsu-arm64-v8a-release
+          name: genjutsu-arm64-v8a-release
           path: build/app/outputs/flutter-apk/app-arm64-v8a-release.apk
           retention-days: 30

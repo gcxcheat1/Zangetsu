@@ -2,13 +2,10 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:hive/hive.dart';
-import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestClient;
 
 import '../announce/announcement.dart';
 import '../hive/hive_key.dart';
 import '../mode/content_mode.dart';
-import '../supabase/cloud_postgrest.dart';
-import '../supabase/supabase_service.dart';
 import 'subscription_store.dart';
 
 /// The wire to the two cloud tables (`subscriptions`, `notifications`). Thin on
@@ -20,52 +17,21 @@ abstract class NotifyRemote {
   Future<void> upsertNotifications(List<Map<String, dynamic>> rows);
 }
 
-/// [NotifyRemote] over the VPS (or Supabase) the app already talks to.
+/// Inert transport seam: guest-only builds have no cloud backend.
 class CloudNotifyRemote implements NotifyRemote {
-  CloudNotifyRemote(
-    SupabaseService service, {
-    PostgrestClient? vpsClient,
-    String? Function()? accessToken,
-  }) : _cloud = CloudPostgrest(
-         service,
-         vpsClient: vpsClient,
-         accessToken: accessToken,
-       );
-
-  final CloudPostgrest _cloud;
-
-  static const int _page = 500;
-
-  Future<List<Map<String, dynamic>>> _all(String table, String uid) async {
-    final out = <Map<String, dynamic>>[];
-    for (var from = 0; ; from += _page) {
-      final res = await _cloud
-          .from(table)
-          .select()
-          .eq('user_key', uid)
-          .order('id')
-          .range(from, from + _page - 1);
-      final rows = (res as List).cast<Map<String, dynamic>>();
-      out.addAll(rows);
-      if (rows.length < _page) return out;
-    }
-  }
+  CloudNotifyRemote([Object? service, {Object? vpsClient, Object? accessToken}]);
 
   @override
-  Future<List<Map<String, dynamic>>> subscriptions(String uid) =>
-      _all('subscriptions', uid);
+  Future<List<Map<String, dynamic>>> subscriptions(String uid) async => const [];
 
   @override
-  Future<List<Map<String, dynamic>>> notifications(String uid) =>
-      _all('notifications', uid);
+  Future<List<Map<String, dynamic>>> notifications(String uid) async => const [];
 
   @override
-  Future<void> upsertSubscriptions(List<Map<String, dynamic>> rows) =>
-      _cloud.from('subscriptions').upsert(rows);
+  Future<void> upsertSubscriptions(List<Map<String, dynamic>> rows) async {}
 
   @override
-  Future<void> upsertNotifications(List<Map<String, dynamic>> rows) =>
-      _cloud.from('notifications').upsert(rows);
+  Future<void> upsertNotifications(List<Map<String, dynamic>> rows) async {}
 }
 
 /// Keeps subscribed shows and the Notifications list in step with the account,

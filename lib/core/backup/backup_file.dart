@@ -73,7 +73,7 @@ class BackupFile {
       final shared = await FileDownloader().moveFileToSharedStorage(
         file.path,
         SharedStorage.downloads,
-        directory: 'Zangetsu',
+        directory: 'Genjutsu',
       );
       if (shared != null && shared.isNotEmpty) return shared;
     } catch (_) {/* shared storage unavailable (common on TV) */}
@@ -110,7 +110,7 @@ class BackupFile {
     }
 
     await scan(await _localBackupDir());
-    await scan(Directory('/storage/emulated/0/Download/Zangetsu'));
+    await scan(Directory('/storage/emulated/0/Download/Genjutsu'));
 
     final files = found.values.toList()
       ..sort((a, b) => b.path.compareTo(a.path)); // name embeds the timestamp
@@ -129,7 +129,7 @@ class BackupFile {
     // which makes the backup impossible to select — the #1 "restore doesn't
     // work" cause. The content is validated by parseBackupJson/unwrapPayload
     // right after reading, so allowing any file is safe (bad picks get a clear
-    // "isn't a Zangetsu backup" error).
+    // "isn't a Genjutsu backup" error).
     final picked = await FilePicker.pickFile();
     if (picked == null) return null;
 

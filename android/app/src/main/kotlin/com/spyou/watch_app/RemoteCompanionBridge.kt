@@ -45,7 +45,7 @@ class RemoteCompanionBridge(activity: Activity) {
     /** Application context used for sockets, prefs and services; safe to keep for the app's life. */
     private val context = activity.applicationContext
     /** The visible activity, needed for permission prompts and settings screens; throws if none. */
-    private val activity: Activity get() = ui.get() ?: error("Open Zangetsu to change this setting.")
+    private val activity: Activity get() = ui.get() ?: error("Open Genjutsu to change this setting.")
     /** True while any transport is opening; stops the maintenance loop from starting another. */
     @Volatile private var connecting = false
     /** When the last companion request went out; the loop only polls state after 1.5 s of quiet. */
@@ -558,7 +558,7 @@ class RemoteCompanionBridge(activity: Activity) {
                 recovering.incrementAndGet()
                 val kind = links.entries.firstOrNull { it.value === route }?.key
                 links.entries.removeIf { it.value === route }
-                android.util.Log.w("ZangetsuRemote", "Companion ${command.optString("action")} failed", e)
+                android.util.Log.w("GenjutsuRemote", "Companion ${command.optString("action")} failed", e)
                 main.post { main.removeCallbacks(timeout); recoverCompanion(command, result, gen, retried, kind, sent = true) }
             }
         }

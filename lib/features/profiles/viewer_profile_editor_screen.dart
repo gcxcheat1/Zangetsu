@@ -15,7 +15,6 @@ import 'profile_lock_gate.dart';
 import '../../core/profiles/klipy_gif_service.dart';
 import '../../core/profiles/viewer_profile.dart';
 import '../../core/profiles/viewer_profile_avatar.dart';
-import '../../core/supabase/supabase_service.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text.dart';
 import '../../core/ui/settings_widgets.dart';
@@ -67,7 +66,7 @@ Future<void> openViewerProfileEditor(
     if (created == null &&
         (result.photoUrl != null || result.coverUrl != null)) {
       final token =
-          sl<SupabaseService>().client.auth.currentSession?.accessToken;
+          (null as String?);
       if (token != null) {
         final uploader = ProfileAvatarUploader(sl<Dio>());
         for (final url in {
@@ -143,7 +142,7 @@ Future<void> openViewerProfileEditor(
               other.id != profile.id && other.photoUrl == profile.photoUrl,
         )) {
       final token =
-          sl<SupabaseService>().client.auth.currentSession?.accessToken;
+          (null as String?);
       if (token != null) {
         await ProfileAvatarUploader(
           sl<Dio>(),
@@ -160,7 +159,7 @@ Future<void> openViewerProfileEditor(
                   other.photoUrl == profile.coverUrl),
         )) {
       final token =
-          sl<SupabaseService>().client.auth.currentSession?.accessToken;
+          (null as String?);
       if (token != null) {
         await ProfileAvatarUploader(
           sl<Dio>(),
@@ -423,7 +422,7 @@ class _ViewerProfileEditorScreenState extends State<ViewerProfileEditorScreen> {
     String failureMessage = "Couldn't upload photo",
   }) async {
     if (!requireLogin(context, action: 'upload a profile avatar')) return;
-    final token = sl<SupabaseService>().client.auth.currentSession?.accessToken;
+    final token = (null as String?);
     if (token == null) {
       setState(() => _photoError = failureMessage);
       return;
@@ -472,7 +471,7 @@ class _ViewerProfileEditorScreenState extends State<ViewerProfileEditorScreen> {
     final bytes = await picked.readAsBytes();
     if (!mounted) return;
     if (!requireLogin(context, action: 'upload a profile cover')) return;
-    final token = sl<SupabaseService>().client.auth.currentSession?.accessToken;
+    final token = (null as String?);
     if (token == null) {
       setState(() => _coverError = 'Sign in to upload a cover');
       return;

@@ -140,6 +140,10 @@ class ProfileLockStore {
 
   String? takeRecoveryCode(String profileId) => null;
 
+  /// Local-only build: backups never leave the device, so there is no remote
+  /// account to authorise. Kept as a hook for the backup service.
+  Future<void> requireBackupAccess() async {}
+
   Future<bool> recover(
     String profileId,
     String code,

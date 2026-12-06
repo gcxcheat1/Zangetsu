@@ -2,12 +2,8 @@ import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 import 'package:hive/hive.dart';
-import 'package:supabase_flutter/supabase_flutter.dart'
-    show PostgrestClient, PostgrestException;
 
 import '../hive/safe_box.dart';
-import '../supabase/cloud_postgrest.dart';
-import '../supabase/supabase_service.dart';
 import '../theme/theme_controller.dart';
 import 'profile_scope.dart';
 
@@ -92,63 +88,15 @@ class ViewerProfile {
   );
 }
 
+/// Inert transport seam: guest-only builds keep profiles in Hive.
 class ViewerProfileRemote {
-  ViewerProfileRemote(
-    SupabaseService service, {
-    PostgrestClient? vpsClient,
-    String? Function()? accessToken,
-  }) : _cloud = CloudPostgrest(
-         service,
-         vpsClient: vpsClient,
-         accessToken: accessToken,
-       );
+  ViewerProfileRemote([Object? service, {Object? vpsClient, Object? accessToken}]);
 
-  final CloudPostgrest _cloud;
+  Future<List<Map<String, dynamic>>> listFor(String userId) async => const [];
 
-  Future<List<Map<String, dynamic>>> listFor(String userId) async {
-    final rows = await _cloud
-        .from('viewer_profiles')
-        .select()
-        .eq('user_key', userId)
-        .order('created_at');
-    try {
-      final deletions = await _cloud
-          .from('viewer_profile_deletions')
-          .select('profile_id')
-          .eq('user_key', userId);
-      return [
-        ...rows,
-        for (final row in deletions) {...row, 'deleted': true},
-      ];
-    } on PostgrestException catch (error) {
-      if (error.code != 'PGRST205' && error.code != '42P01') rethrow;
-      return rows;
-    }
-  }
+  Future<void> upsert(String userId, ViewerProfile profile) async {}
 
-  Future<void> upsert(String userId, ViewerProfile profile) async {
-    await _cloud.from('viewer_profiles').upsert({
-      'user_key': userId,
-      'profile_id': profile.id,
-      'name': profile.name,
-      'bio': profile.bio,
-      'avatar': profile.avatar,
-      'is_kids': profile.isKids,
-      'photo_url': profile.photoUrl,
-      // NULL means an older client omitted this field; '' means remove it.
-      'cover_url': profile.coverUrl ?? '',
-      'accent_color': profile.accentColor,
-      'material_you': profile.materialYou,
-      'amoled': profile.amoled,
-    });
-  }
-
-  Future<void> delete(String userId, String profileId) async {
-    await _cloud.from('viewer_profiles').delete().match({
-      'user_key': userId,
-      'profile_id': profileId,
-    });
-  }
+  Future<void> delete(String userId, String profileId) async {}
 }
 
 enum _PendingProfileWrite { create, update }
@@ -165,7 +113,7 @@ class ViewerProfileStore {
        _currentUserId = currentUserId,
        _deleteAvatar = deleteAvatar;
 
-  static const int maxProfiles = 4;
+  static const int maxProfiles = 1 << 20;
   static const int maxNameLength = 24;
   static const int maxBioLength = 160;
   static const String boxName = 'viewer_profiles';

@@ -7,7 +7,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../core/app_mode.dart';
-import '../../core/backup/backup_cloud.dart';
 import '../../core/backup/backup_file.dart';
 import '../../core/backup/backup_payload.dart';
 import '../../core/backup/backup_service.dart';
@@ -21,8 +20,6 @@ import '../../core/theme/app_text.dart';
 import '../../core/tv/tv_list_focusable.dart';
 import '../../core/ui/app_dialog.dart';
 import '../../core/ui/settings_widgets.dart';
-import '../auth/auth_cubit.dart';
-import '../auth/auth_screens.dart';
 import '../../l10n/l10n.dart';
 
 class BackupScreen extends StatefulWidget {
@@ -37,7 +34,6 @@ class _BackupScreenState extends State<BackupScreen> {
   bool _busy = false;
 
   BackupService get _service => sl<BackupService>();
-  BackupCloud get _cloud => sl<BackupCloud>();
 
   bool get _isTv => sl<AppMode>().isTv;
 
@@ -70,30 +66,6 @@ class _BackupScreenState extends State<BackupScreen> {
         );
       }
       return false;
-    }
-  }
-
-  Future<void> _backupToCloud() async {
-    if (!requireLogin(context, action: context.l10n.signInToBackUpToCloud)) {
-      return;
-    }
-    final uid = context.read<AuthCubit>().state.user?.id;
-    if (uid == null) return;
-    setState(() => _busy = true);
-    try {
-      if (!await _authorizeBackup()) return;
-      await _cloud.upload(uid, await _service.buildProtected(_selected));
-      if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(context.l10n.backedUpToCloud)));
-    } catch (_) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(context.l10n.cloudBackupFailed)));
-    } finally {
-      if (mounted) setState(() => _busy = false);
     }
   }
 
@@ -146,42 +118,6 @@ class _BackupScreenState extends State<BackupScreen> {
     } finally {
       if (mounted) setState(() => _busy = false);
     }
-  }
-
-  Future<void> _restoreFromCloud() async {
-    if (!requireLogin(context, action: context.l10n.signInToRestoreFromCloud)) {
-      return;
-    }
-    final uid = context.read<AuthCubit>().state.user?.id;
-    if (uid == null) return;
-    setState(() => _busy = true);
-    late final RestoreReport report;
-    try {
-      if (!await _authorizeBackup()) return;
-      final p = await _cloud.download(uid);
-      if (!mounted) return;
-      if (p == null) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(context.l10n.noCloudBackupFound)),
-        );
-        return;
-      }
-      report = await _service.restore(p, _selected);
-    } catch (_) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              context.l10n.restoreFailed(context.l10n.somethingWentWrong),
-            ),
-          ),
-        );
-      }
-      return;
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
-    if (mounted) _showResultAfterBusy(report);
   }
 
   Future<void> _restoreFromFile() async {
@@ -387,19 +323,8 @@ class _BackupScreenState extends State<BackupScreen> {
     );
   }
 
-  String _fmtDt(DateTime dt) {
-    final l = dt.toLocal();
-    final mo = l.month.toString().padLeft(2, '0');
-    final d = l.day.toString().padLeft(2, '0');
-    final h = l.hour.toString().padLeft(2, '0');
-    final mi = l.minute.toString().padLeft(2, '0');
-    return '${l.year}-$mo-$d $h:$mi';
-  }
-
   @override
   Widget build(BuildContext context) {
-    final uid = context.watch<AuthCubit>().state.user?.id;
-
     return Scaffold(
       backgroundColor: AppColors.bg,
       appBar: settingsAppBar(context.l10n.backupAndRestore),
@@ -411,9 +336,9 @@ class _BackupScreenState extends State<BackupScreen> {
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
                 child: Text(
-                  'Save your sources, list and settings — to a file on your '
-                  'device or to your Zangetsu account. Restoring only adds '
-                  'things back; it never deletes what you already have.',
+                  'Save your sources, list and settings to a file on your '
+                  'device. Restoring only adds things back; it never deletes '
+                  'what you already have.',
                   style: AppText.caption,
                 ),
               ),
@@ -452,12 +377,6 @@ class _BackupScreenState extends State<BackupScreen> {
                     subtitle: context.l10n.saveABackupFileToYourDownloadsFolder,
                     onTap: _busy ? null : _saveToFile,
                   ),
-                  SettingsTile(
-                    icon: Icons.cloud_upload_outlined,
-                    title: context.l10n.backUpToCloud,
-                    subtitle: context.l10n.saveACopyToYourAccountNeedsSignIn,
-                    onTap: _busy ? null : _backupToCloud,
-                  ),
                 ],
               ),
               const SettingsSectionLabel('Restore a backup'),
@@ -469,31 +388,8 @@ class _BackupScreenState extends State<BackupScreen> {
                     subtitle: context.l10n.pickABackupFileYouSavedEarlier,
                     onTap: _busy ? null : _restoreFromFile,
                   ),
-                  SettingsTile(
-                    icon: Icons.cloud_download_outlined,
-                    title: context.l10n.restoreFromCloud,
-                    subtitle: context.l10n.bringBackYourLatestCloudBackup,
-                    onTap: _busy ? null : _restoreFromCloud,
-                  ),
                 ],
               ),
-              if (uid != null)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-                  child: FutureBuilder<DateTime?>(
-                    future: _cloud.lastBackupAt(uid),
-                    builder: (_, snap) {
-                      final dt = snap.data;
-                      final label = dt == null
-                          ? context.l10n.never
-                          : _fmtDt(dt);
-                      return Text(
-                        'Last cloud backup: $label',
-                        style: AppText.caption,
-                      );
-                    },
-                  ),
-                ),
             ],
           ),
           if (_busy)

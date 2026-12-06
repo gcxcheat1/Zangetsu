@@ -5,7 +5,6 @@ import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:hive/hive.dart';
-import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestClient;
 
 import '../di/injector.dart';
 import '../tracker/tracker_item_url.dart';
@@ -13,214 +12,41 @@ import '../zmode/metadata_repository.dart';
 import '../zmode/zmode_ids.dart';
 import '../logging/app_logger.dart';
 import '../models/media_item.dart';
-import '../supabase/cloud_postgrest.dart';
 import '../supabase/supabase_service.dart';
 import '../profiles/profile_scope.dart';
 
-/// Thin transport seam over the `mylist` cloud table, injectable so
-/// [MyListStore]'s pending-queue/pull-merge logic is unit-testable without a
-/// live backend.
+/// Inert transport seam: guest-only builds have no cloud backend, so every
+/// call is a no-op. Kept so the store's local logic stays unchanged.
 class MyListRemote {
-  MyListRemote(
-    SupabaseService service, {
-    PostgrestClient? vpsClient,
-    String? Function()? accessToken,
-  }) : _cloud = CloudPostgrest(
-         service,
-         vpsClient: vpsClient,
-         accessToken: accessToken,
-       );
+  MyListRemote([Object? service, {Object? vpsClient, Object? accessToken}]);
 
-  final CloudPostgrest _cloud;
-  static const int _pageSize = 500;
-  static const String _listColumns =
-      'sync_id,sync_version,source_id,item_id,title,cover,cover_headers,url,type,status,added_at';
-
-  Future<void> upsert(Map<String, dynamic> row) async {
-    final profileId = row['profile_id'] as String?;
-    final table = profileId == null ? 'mylist' : 'profile_mylist';
-    await _cloud.from(table).upsert(row);
-  }
+  Future<void> upsert(Map<String, dynamic> row) async {}
 
   Future<void> deleteRow(
     String userKey,
     String sourceId,
     String itemId, {
     String? profileId,
-  }) async {
-    final table = profileId == null ? 'mylist' : 'profile_mylist';
-    final filters = <String, Object>{
-      'user_key': userKey,
-      'source_id': sourceId,
-      'item_id': itemId,
-    };
-    if (profileId != null) filters['profile_id'] = profileId;
-    await _cloud.from(table).delete().match(filters);
-  }
+  }) async {}
 
   Future<List<Map<String, dynamic>>> listFor(
     String userKey, {
     String? profileId,
-  }) async {
-    final table = profileId == null ? 'mylist' : 'profile_mylist';
-    var query = _cloud.from(table).select('sync_id').eq('user_key', userKey);
-    if (profileId != null) query = query.eq('profile_id', profileId);
-    final head = await query.order('sync_id', ascending: false).limit(1);
-    final throughSyncId = (head as List).isEmpty
-        ? 0
-        : ((head.first['sync_id'] as num?)?.toInt() ?? 0);
-    return _listPages(
-      userKey,
-      profileId: profileId,
-      throughSyncId: throughSyncId,
-    );
-  }
+  }) async => const [];
 
-  Future<int> currentVersion(String userKey, {String? profileId}) async {
-    final row = await _cloud
-        .from('mylist_sync_clock')
-        .select('version')
-        .eq('user_key', userKey)
-        .eq('profile_scope', profileId ?? '')
-        .maybeSingle();
-    return (row?['version'] as num?)?.toInt() ?? 0;
-  }
+  Future<int> currentVersion(String userKey, {String? profileId}) async => 0;
 
   Future<List<Map<String, dynamic>>> changesFor(
     String userKey, {
     String? profileId,
     required int afterVersion,
     required int throughVersion,
-  }) async {
-    if (throughVersion <= afterVersion) return const [];
-    final table = profileId == null ? 'mylist' : 'profile_mylist';
-    final changedRows = await _versionedRows(
-      table,
-      userKey,
-      profileId: profileId,
-      afterVersion: afterVersion,
-      throughVersion: throughVersion,
-    );
-    final removedRows = await _tombstones(
-      userKey,
-      profileId: profileId,
-      afterVersion: afterVersion,
-      throughVersion: throughVersion,
-    );
-    return [
-      for (final row in changedRows)
-        {'sync_version': row['sync_version'], 'deleted': false, 'row': row},
-      for (final row in removedRows) {...row, 'deleted': true},
-    ]..sort(
-      (a, b) => (a['sync_version'] as num).compareTo(b['sync_version'] as num),
-    );
-  }
+  }) async => const [];
 
   Future<Set<String>> deletedKeysFor(
     String userKey, {
     String? profileId,
-  }) async {
-    final version = await currentVersion(userKey, profileId: profileId);
-    return {
-      for (final row in await _tombstones(
-        userKey,
-        profileId: profileId,
-        afterVersion: 0,
-        throughVersion: version,
-      ))
-        '${row['source_id']}::${row['item_id']}',
-    };
-  }
-
-  Future<List<Map<String, dynamic>>> _listPages(
-    String userKey, {
-    String? profileId,
-    required int throughSyncId,
-  }) async {
-    final table = profileId == null ? 'mylist' : 'profile_mylist';
-    final rows = <Map<String, dynamic>>[];
-    var afterSyncId = 0;
-    while (true) {
-      var query = _cloud
-          .from(table)
-          .select(_listColumns)
-          .eq('user_key', userKey);
-      if (profileId != null) query = query.eq('profile_id', profileId);
-      final page =
-          (await query
-                      .gt('sync_id', afterSyncId)
-                      .lte('sync_id', throughSyncId)
-                      .order('sync_id')
-                      .limit(_pageSize)
-                  as List)
-              .cast<Map<String, dynamic>>();
-      if (page.isEmpty) break;
-      rows.addAll(page);
-      afterSyncId = (page.last['sync_id'] as num).toInt();
-      if (page.length < _pageSize) break;
-    }
-    return rows;
-  }
-
-  Future<List<Map<String, dynamic>>> _versionedRows(
-    String table,
-    String userKey, {
-    String? profileId,
-    required int afterVersion,
-    required int throughVersion,
-  }) async {
-    final rows = <Map<String, dynamic>>[];
-    var after = afterVersion;
-    while (true) {
-      var query = _cloud
-          .from(table)
-          .select(_listColumns)
-          .eq('user_key', userKey);
-      if (profileId != null) query = query.eq('profile_id', profileId);
-      final page =
-          (await query
-                      .gt('sync_version', after)
-                      .lte('sync_version', throughVersion)
-                      .order('sync_version')
-                      .limit(_pageSize)
-                  as List)
-              .cast<Map<String, dynamic>>();
-      if (page.isEmpty) break;
-      rows.addAll(page);
-      after = (page.last['sync_version'] as num).toInt();
-      if (page.length < _pageSize) break;
-    }
-    return rows;
-  }
-
-  Future<List<Map<String, dynamic>>> _tombstones(
-    String userKey, {
-    String? profileId,
-    required int afterVersion,
-    required int throughVersion,
-  }) async {
-    final rows = <Map<String, dynamic>>[];
-    var after = afterVersion;
-    while (true) {
-      final page =
-          (await _cloud
-                      .from('mylist_sync_tombstones')
-                      .select('source_id,item_id,sync_version')
-                      .eq('user_key', userKey)
-                      .eq('profile_scope', profileId ?? '')
-                      .gt('sync_version', after)
-                      .lte('sync_version', throughVersion)
-                      .order('sync_version')
-                      .limit(_pageSize)
-                  as List)
-              .cast<Map<String, dynamic>>();
-      if (page.isEmpty) break;
-      rows.addAll(page);
-      after = (page.last['sync_version'] as num).toInt();
-      if (page.length < _pageSize) break;
-    }
-    return rows;
-  }
+  }) async => const {};
 }
 
 /// My List, backed by Hive for instant local reads and synced to the cloud when

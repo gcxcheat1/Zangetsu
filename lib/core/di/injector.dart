@@ -3,7 +3,6 @@ import 'package:watch_app/core/notify/cs_notify.dart';
 import 'package:watch_app/core/backup/notifications_backup.dart';
 import 'package:watch_app/core/notify/episode_alert_log.dart';
 import 'dart:async';
-import 'dart:convert';
 import 'dart:io';
 import 'package:watch_app/core/profiles/profile_sources.dart';
 import 'package:watch_app/core/hive/safe_box.dart';
@@ -15,11 +14,9 @@ import 'package:flutter/foundation.dart' show debugPrint, kDebugMode;
 import 'package:flutter/services.dart' show MethodChannel, rootBundle;
 import 'package:get_it/get_it.dart';
 import 'package:hive_flutter/hive_flutter.dart';
-import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestClient;
 import 'package:zangetsu_source_bridge/zangetsu_source_bridge.dart';
 
 import '../announce/announcement.dart';
-import '../backup/backup_cloud.dart';
 import '../logging/log_report_service.dart';
 import '../mangayomi/mangayomi_manager.dart';
 import '../announce/announcement_service.dart';
@@ -47,9 +44,6 @@ import '../schedule/coming_soon_service.dart';
 import '../privacy/incognito_mode.dart';
 import '../profiles/viewer_profile.dart';
 import '../profiles/profile_lock_store.dart';
-import '../profiles/profile_lock_remote.dart';
-import '../profiles/synced_profile_lock_store.dart';
-import '../profiles/profile_avatar_uploader.dart';
 import '../search/title_suggestion_service.dart';
 import '../ui/animation_prefs.dart';
 import '../ui/detail_prefs.dart';
@@ -137,11 +131,8 @@ import '../mihon/mihon_manager.dart';
 import '../mihon/mihon_provider.dart';
 import '../mihon/mihon_repo.dart';
 import '../../features/auth/auth_cubit.dart';
-import '../../features/auth/tv_pairing_service.dart';
 import '../../features/home/cubit/home_cache.dart';
 import '../../features/home/cubit/home_cubit.dart';
-import '../../features/watch_together/watch_room_service.dart';
-import '../../features/watch_together/watch_together_controller.dart';
 import '../cast/cast_controller.dart';
 import '../cast/cast_proxy.dart';
 import '../supabase/supabase_service.dart';
@@ -269,42 +260,19 @@ Future<void> initDependencies({bool Function()? isOffline}) async {
   // Supabase is already Supabase.initialize()d in main.dart; this is just the
   // thin client wrapper the stores/services depend on.
   sl.registerSingleton<SupabaseService>(SupabaseService());
-  sl.registerLazySingleton<TvPairingService>(
-    () => TvPairingService(sl<SupabaseService>()),
-  );
-  // Resolved lazily so cached signed-in accounts can keep local offline writes.
-  String? currentUserId() => sl.isRegistered<AuthCubit>()
-      ? localSyncUserId(
-          sl<AuthCubit>().state,
-          sl<SupabaseService>().currentUserId(),
-        )
-      : sl<SupabaseService>().currentUserId();
+  // Guest-only build: there is no cloud account, so every store runs local.
+  // Returning null keeps every remote sync path inert.
+  String? currentUserId() => null;
 
-  // Supabase issues auth tokens; cloud data requests use the VPS client.
-  final endpoint = Uri.tryParse(Environment.vpsSyncUrl);
-  if (endpoint == null ||
-      endpoint.scheme != 'https' ||
-      endpoint.host.isEmpty ||
-      endpoint.userInfo.isNotEmpty ||
-      endpoint.hasQuery ||
-      endpoint.hasFragment) {
-    throw StateError('VPS_SYNC_URL must be a valid HTTPS sync endpoint');
-  }
-  final vpsClient = PostgrestClient(
-    endpoint.toString().replaceFirst(RegExp(r'/$'), ''),
-  );
-  String? cloudAccessToken() =>
-      sl<SupabaseService>().client.auth.currentSession?.accessToken;
+  // Remote sync is gone; legacy seams still take an optional token.
+  String? cloudAccessToken() => null;
   const backendNamespace = 'vps';
+  final endpoint = Uri.tryParse(Environment.vpsSyncUrl) ??
+      Uri.parse('https://localhost/');
 
   await ViewerProfileStore.init();
   sl.registerSingleton<ViewerProfileStore>(
     ViewerProfileStore(
-      remote: ViewerProfileRemote(
-        sl<SupabaseService>(),
-        vpsClient: vpsClient,
-        accessToken: cloudAccessToken,
-      ),
       currentUserId: currentUserId,
       onProfileDataDeleted: (owner, id) async {
         await sl<ProfileLockStore>().forgetDeletedProfile(owner, id);
@@ -313,29 +281,10 @@ Future<void> initDependencies({bool Function()? isOffline}) async {
           await sl<ProfileSources>().forgetProfile(id);
         }
       },
-      deleteAvatar: (url) async {
-        final token =
-            sl<SupabaseService>().client.auth.currentSession?.accessToken;
-        if (token == null) return false;
-        return ProfileAvatarUploader(sl<Dio>()).delete(url: url, token: token);
-      },
     ),
   );
-  sl.registerSingleton<ProfileLockStore>(
-    SyncedProfileLockStore(
-      remote: PostgrestProfileLockRemote(vpsClient, cloudAccessToken),
-      currentUserId: currentUserId,
-      isOffline: isOffline,
-      onGrantsChanged: (grants) {
-        if (grants.isEmpty) {
-          vpsClient.headers.remove('x-profile-grants');
-        } else {
-          vpsClient.headers['x-profile-grants'] = jsonEncode(grants);
-        }
-      },
-      isolateGuestData: () => sl<ViewerProfileStore>().isolateGuestData(),
-    ),
-  );
+  // Profiles are local, so their PIN/biometric locks are local too.
+  sl.registerSingleton<ProfileLockStore>(ProfileLockStore());
   String currentProfileId() => sl<ViewerProfileStore>().dataProfileId;
 
   // Which profile has which source on. The files stay shared; this is only
@@ -361,11 +310,6 @@ Future<void> initDependencies({bool Function()? isOffline}) async {
     WatchHistory(
       sl<SupabaseService>(),
       currentUserId,
-      remote: HistoryRemote(
-        sl<SupabaseService>(),
-        vpsClient: vpsClient,
-        accessToken: cloudAccessToken,
-      ),
       currentProfileId: currentProfileId,
       backendNamespace: backendNamespace,
     ),
@@ -375,20 +319,9 @@ Future<void> initDependencies({bool Function()? isOffline}) async {
     ReadHistory(
       sl<SupabaseService>(),
       currentUserId,
-      remote: ReadingHistoryRemote(
-        sl<SupabaseService>(),
-        vpsClient: vpsClient,
-        accessToken: cloudAccessToken,
-      ),
       currentProfileId: currentProfileId,
       backendNamespace: backendNamespace,
     ),
-  );
-  sl.registerSingleton<WatchRoomService>(
-    WatchRoomService(sl<SupabaseService>()),
-  );
-  sl.registerSingleton<WatchTogetherController>(
-    WatchTogetherController(sl<WatchRoomService>()),
   );
   // ListStatusStore is registered BEFORE MyListStore so the latter can wire the
   // status read/hydrate seams straight to it (keeps My List's cloud row + the
@@ -403,11 +336,6 @@ Future<void> initDependencies({bool Function()? isOffline}) async {
   await CategoryStore.init();
   sl.registerSingleton<CategoryStore>(
     CategoryStore(
-      remote: CategoryRemote(
-        sl<SupabaseService>(),
-        vpsClient: vpsClient,
-        accessToken: cloudAccessToken,
-      ),
       currentUserId: currentUserId,
       currentProfileId: currentProfileId,
       backendNamespace: backendNamespace,
@@ -418,40 +346,18 @@ Future<void> initDependencies({bool Function()? isOffline}) async {
   // box, and a series group must not go with it.
   await SeriesGroupStore.init();
   sl.registerSingleton<SeriesGroupStore>(
-    SeriesGroupStore(
-      remote: SeriesGroupRemote(
-        sl<SupabaseService>(),
-        vpsClient: vpsClient,
-        accessToken: cloudAccessToken,
-      ),
-      currentUserId: currentUserId,
-    ),
+    SeriesGroupStore(currentUserId: currentUserId),
   );
   await MyListStore.init();
   sl.registerSingleton<MyListStore>(
     MyListStore(
       sl<SupabaseService>(),
       currentUserId,
-      remote: MyListRemote(
-        sl<SupabaseService>(),
-        vpsClient: vpsClient,
-        accessToken: cloudAccessToken,
-      ),
       currentProfileId: currentProfileId,
       backendNamespace: backendNamespace,
       statusOf: (m) => sl<ListStatusStore>().statusOf(m)?.name,
       onStatusPulled: (key, name) =>
           sl<ListStatusStore>().setStatusRaw(key, name),
-    ),
-  );
-  sl.registerSingleton<BackupCloud>(
-    BackupCloud(
-      sl<SupabaseService>(),
-      remote: BackupRemote(
-        sl<SupabaseService>(),
-        vpsClient: vpsClient,
-        accessToken: cloudAccessToken,
-      ),
     ),
   );
   await TitlePrefsStore.init();
@@ -679,8 +585,8 @@ Future<void> initDependencies({bool Function()? isOffline}) async {
   // boot; navigation is deferred until the root Navigator exists.
   sl.registerSingleton<OpenLinkService>(OpenLinkService());
 
-  // AuthCubit is global so widgets can gate on login.
-  sl.registerSingleton<AuthCubit>(AuthCubit(sl<SupabaseService>()));
+  // AuthCubit is global: a device-local guest identity (no sign-in).
+  sl.registerSingleton<AuthCubit>(AuthCubit());
 
   final manager = ProviderManager(dio: dio);
   sl.registerSingleton<ProviderManager>(manager);
@@ -878,8 +784,7 @@ Future<void> initDependencies({bool Function()? isOffline}) async {
         onSubscriptionsChanged: CsNotify.sync,
       ),
       stremio: () => sl<StremioBackup>(),
-      authorize: () => (sl<ProfileLockStore>() as SyncedProfileLockStore)
-          .requireBackupAccess(),
+      authorize: () => sl<ProfileLockStore>().requireBackupAccess(),
     ),
   );
 
@@ -1186,11 +1091,7 @@ Future<void> initDependencies({bool Function()? isOffline}) async {
   // back after a reinstall. Needs both stores above.
   sl.registerSingleton<NotifySync>(
     NotifySync(
-      remote: CloudNotifyRemote(
-        sl<SupabaseService>(),
-        vpsClient: vpsClient,
-        accessToken: cloudAccessToken,
-      ),
+      remote: CloudNotifyRemote(),
       subscriptions: sl<SubscriptionStore>(),
       announcements: sl<AnnouncementStore>(),
       currentUserId: currentUserId,

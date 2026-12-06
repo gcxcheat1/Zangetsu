@@ -2,12 +2,10 @@ import 'package:flutter/foundation.dart';
 import 'package:watch_app/core/hive/safe_box.dart';
 import 'package:watch_app/core/hive/hive_key.dart';
 import 'package:hive_flutter/hive_flutter.dart';
-import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestClient;
 
 import '../models/provider_info.dart';
 import '../privacy/incognito_mode.dart';
 import '../profiles/profile_scope.dart';
-import '../supabase/cloud_postgrest.dart';
 import '../supabase/supabase_service.dart';
 import '../zmode/zmode_ids.dart';
 
@@ -147,153 +145,45 @@ class ReadEntry {
   );
 }
 
-/// Thin transport seam over the `reading_history` Supabase table, injectable
-/// so [ReadHistory]'s throttle/flush logic is unit-testable without a live
-/// Supabase project. Mirrors [HistoryRemote] in watch_history.dart.
+/// Inert transport seam: guest-only builds have no cloud backend.
 class ReadingHistoryRemote {
-  ReadingHistoryRemote(
-    SupabaseService service, {
-    PostgrestClient? vpsClient,
-    String? Function()? accessToken,
-  }) : _cloud = CloudPostgrest(
-         service,
-         vpsClient: vpsClient,
-         accessToken: accessToken,
-       );
+  ReadingHistoryRemote([Object? service, {Object? vpsClient, Object? accessToken}]);
 
-  final CloudPostgrest _cloud;
   static const int pageSize = 200;
-  static const int _seedPageSize = 1000;
-  static const String _readingColumns =
-      'source_id,show_id,title,cover,chapter_id,chapter_number,chapter_url,pos,total,updated_ms,type';
 
-  Future<void> upsert(Map<String, dynamic> row) async {
-    final profileId = row['profile_id'] as String?;
-    final table = profileId == null
-        ? 'reading_history'
-        : 'profile_reading_history';
-    final conflict = profileId == null
-        ? 'user_key,source_id,show_id'
-        : 'user_key,profile_id,source_id,show_id';
-    await _cloud.from(table).upsert(row, onConflict: conflict);
-  }
+  Future<void> upsert(Map<String, dynamic> row) async {}
 
   Future<List<Map<String, dynamic>>> listFor(
     String userKey, {
     String? profileId,
-  }) async {
-    final table = profileId == null
-        ? 'reading_history'
-        : 'profile_reading_history';
-    final rows = <Map<String, dynamic>>[];
-    var offset = 0;
-    while (true) {
-      var query = _cloud
-          .from(table)
-          .select('source_id,show_id,updated_ms')
-          .eq('user_key', userKey);
-      if (profileId != null) query = query.eq('profile_id', profileId);
-      final page =
-          (await query
-                      .order('source_id')
-                      .order('show_id')
-                      .range(offset, offset + _seedPageSize - 1)
-                  as List)
-              .cast<Map<String, dynamic>>();
-      if (page.isEmpty) break;
-      rows.addAll(page);
-      offset += page.length;
-      if (page.length < _seedPageSize) break;
-    }
-    return rows;
-  }
+  }) async => const [];
 
-  /// shortcut: offset pages may drift during concurrent cloud edits; switch to
-  /// keyset cursors if users observe skipped rows while scrolling.
   Future<List<Map<String, dynamic>>> pageFor(
     String userKey, {
     String? profileId,
     required ProviderType type,
     required int offset,
-  }) async {
-    final table = profileId == null
-        ? 'reading_history'
-        : 'profile_reading_history';
-    var query = _cloud
-        .from(table)
-        .select(_readingColumns)
-        .eq('user_key', userKey);
-    if (profileId != null) query = query.eq('profile_id', profileId);
-    query = type == ProviderType.manga
-        ? query.eq('type', type.name)
-        : query.or('type.neq.manga,type.is.null');
-    final page =
-        (await query
-                    .order('updated_ms', ascending: false)
-                    .order('source_id')
-                    .order('show_id')
-                    .range(offset, offset + pageSize - 1)
-                as List)
-            .cast<Map<String, dynamic>>();
-    return page;
-  }
+  }) async => const [];
 
   Future<Map<String, dynamic>?> getFor(
     String userKey, {
     String? profileId,
     required String sourceId,
     required String showId,
-  }) async {
-    final table = profileId == null
-        ? 'reading_history'
-        : 'profile_reading_history';
-    var query = _cloud
-        .from(table)
-        .select(_readingColumns)
-        .eq('user_key', userKey)
-        .eq('source_id', sourceId)
-        .eq('show_id', showId);
-    if (profileId != null) query = query.eq('profile_id', profileId);
-    final row = await query.maybeSingle();
-    return (row as Map?)?.cast<String, dynamic>();
-  }
+  }) async => null;
 
   Future<void> deleteRow(
     String userKey,
     String sourceId,
     String showId, {
     String? profileId,
-  }) async {
-    final table = profileId == null
-        ? 'reading_history'
-        : 'profile_reading_history';
-    await _cloud.from(table).delete().match({
-      'user_key': userKey,
-      'source_id': sourceId,
-      'show_id': showId,
-      'profile_id': ?profileId,
-    });
-  }
+  }) async {}
 
-  /// Delete every reading-history row for [userKey] of one kind
-  /// (`'manga'`/`'novel'`) — used by the per-tab "Clear history" so it can't
-  /// sync back, and so clearing manga never touches novel (they share a table).
   Future<void> deleteAllForType(
     String userKey,
     String typeName, {
     String? profileId,
-  }) async {
-    final table = profileId == null
-        ? 'reading_history'
-        : 'profile_reading_history';
-    var query = _cloud
-        .from(table)
-        .delete()
-        .eq('user_key', userKey)
-        .eq('type', typeName);
-    if (profileId != null) query = query.eq('profile_id', profileId);
-    await query;
-  }
+  }) async {}
 }
 
 /// Continue Reading, backed by Hive for instant local reads and synced to

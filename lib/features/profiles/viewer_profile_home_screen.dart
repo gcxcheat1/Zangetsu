@@ -12,7 +12,6 @@ import '../../core/profiles/viewer_profile_avatar.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text.dart';
 import '../auth/auth_cubit.dart';
-import '../auth/auth_screens.dart' show ProfileAccountSection;
 import '../companion/companion_settings_screen.dart';
 import '../settings/settings_screen.dart';
 import 'viewer_profile_editor_screen.dart';
@@ -225,7 +224,11 @@ class ViewerProfileHomeScreen extends StatelessWidget {
               constraints: const BoxConstraints(maxWidth: 520),
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 20),
-                child: const ProfileAccountSection(),
+                child: Text(
+                  'Use Profiles to pick who is watching.',
+                  style: AppText.body,
+                  textAlign: TextAlign.center,
+                ),
               ),
             ),
           ),

@@ -24,6 +24,12 @@ class DownloadPrefs {
     if (!Hive.isBoxOpen(boxName)) {
       await openBoxSafely(boxName);
     }
+    // Migrate installs that predate the private-by-default rule: an absent key
+    // means they never chose a folder, so start keeping files in app storage.
+    final box = Hive.box(boxName);
+    if (!box.containsKey('keepPrivate')) {
+      await box.put('keepPrivate', true);
+    }
   }
 
   Box get _box => Hive.box(boxName);
@@ -48,10 +54,11 @@ class DownloadPrefs {
   /// them to the public Downloads folder. Applies to NEW downloads only —
   /// files already downloaded stay where they are.
   ///
-  /// Off by default: files in the private directory are invisible to every
-  /// file manager and are deleted when the app is uninstalled.
+  /// On by default: keeps downloads (and HLS temp files) out of the public
+  /// Downloads folder, so the app never litters storage with stray folders or
+  /// `.ts` leftovers. Users can still opt into a public folder.
   bool get keepPrivate =>
-      _box.get('keepPrivate', defaultValue: false) as bool;
+      _box.get('keepPrivate', defaultValue: true) as bool;
 
   Future<void> setKeepPrivate(bool value) => _box.put('keepPrivate', value);
 

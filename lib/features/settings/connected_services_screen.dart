@@ -13,7 +13,6 @@ import '../../core/tracker/tracker.dart';
 import '../../core/ui/settings_widgets.dart';
 import '../../l10n/l10n.dart';
 import '../../l10n/ui_strings.dart';
-import '../auth/tv_tracker_connect_screen.dart';
 import 'discord_settings_screen.dart';
 import 'tracker_settings_screen.dart';
 
@@ -55,7 +54,12 @@ class _ConnectedServicesScreenState extends State<ConnectedServicesScreen> {
       await row.tracker.disconnect();
       if (mounted) setState(() {});
     } else {
-      await _open(TvTrackerConnectScreen(trackerId: row.id));
+      // Guest-only build: TV tracker sign-in used the removed cloud pairing.
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Connect this tracker from a phone first.'),
+        ),
+      );
     }
   }
 

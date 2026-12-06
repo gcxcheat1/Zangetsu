@@ -174,7 +174,6 @@ dependencies:
   # Crash reporting. Same Firebase project as Analytics/FCM, no new account.
   firebase_crashlytics: ^5.0.5
   firebase_analytics: ^12.4.5
-  supabase_flutter: ^2.16.0
   firebase_messaging: ^16.4.3
   fluttertoast: ^10.0.0
   dynamic_color: ^2.1.0

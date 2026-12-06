@@ -32,9 +32,9 @@ void main() {
     expect(isUriPath('/storage/emulated/0/Download/x.mp4'), isFalse);
   });
 
-  test('keepPrivate defaults to false and round-trips', () async {
+  test('keepPrivate defaults to true and round-trips', () async {
     final p = DownloadPrefs();
-    expect(p.keepPrivate, isFalse);
+    expect(p.keepPrivate, isTrue);
     await p.setKeepPrivate(true);
     expect(p.keepPrivate, isTrue);
     await p.setKeepPrivate(false);

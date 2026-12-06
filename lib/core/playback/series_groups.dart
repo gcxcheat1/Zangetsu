@@ -2,11 +2,8 @@ import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 import 'package:hive/hive.dart';
-import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestClient;
 import 'package:watch_app/core/hive/safe_box.dart';
 
-import '../supabase/cloud_postgrest.dart';
-import '../supabase/supabase_service.dart';
 
 /// How a series group picks its grid cover.
 enum SeriesCoverMode { auto, entry, custom }
@@ -89,31 +86,15 @@ String _uuidV4() {
   return '${hex(0, 4)}-${hex(4, 6)}-${hex(6, 8)}-${hex(8, 10)}-${hex(10, 16)}';
 }
 
-/// Reads and writes the cloud table that backs series groups. Thin on
-/// purpose — the store owns the logic, this owns the wire.
+/// Inert transport seam: guest-only builds have no cloud backend.
 class SeriesGroupRemote {
-  SeriesGroupRemote(
-    SupabaseService service, {
-    PostgrestClient? vpsClient,
-    String? Function()? accessToken,
-  }) : _cloud = CloudPostgrest(
-         service,
-         vpsClient: vpsClient,
-         accessToken: accessToken,
-       );
+  SeriesGroupRemote([Object? service, {Object? vpsClient, Object? accessToken}]);
 
-  final CloudPostgrest _cloud;
+  Future<List<Map<String, dynamic>>> groupsFor(String uid) async => const [];
 
-  Future<List<Map<String, dynamic>>> groupsFor(String uid) async {
-    final res = await _cloud.from('series_groups').select().eq('user_key', uid);
-    return (res as List).cast<Map<String, dynamic>>();
-  }
+  Future<void> upsertGroup(Map<String, dynamic> row) async {}
 
-  Future<void> upsertGroup(Map<String, dynamic> row) =>
-      _cloud.from('series_groups').upsert(row);
-
-  Future<void> deleteGroup(String uid, String id) =>
-      _cloud.from('series_groups').delete().match({'user_key': uid, 'id': id});
+  Future<void> deleteGroup(String uid, String id) async {}
 }
 
 /// The user's series groups for My List. The local box is the read source and

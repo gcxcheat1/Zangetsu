@@ -1,7 +1,5 @@
-import 'core/notify/notify_sync.dart';
 import 'core/notify/episode_alert_log.dart';
 import 'dart:async';
-import 'dart:convert';
 import 'dart:io' show File, Platform;
 import 'dart:ui' show PlatformDispatcher;
 
@@ -13,9 +11,6 @@ import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:visibility_detector/visibility_detector.dart';
 import 'package:package_info_plus/package_info_plus.dart';
-import 'package:http/http.dart' as http;
-import 'package:shared_preferences/shared_preferences.dart';
-import 'package:supabase_flutter/supabase_flutter.dart' hide AuthState;
 
 import 'core/analytics/analytics.dart';
 import 'core/app_config.dart';
@@ -26,8 +21,6 @@ import 'core/ui/splash_style.dart';
 import 'core/hive/safe_box.dart';
 import 'core/discord/discord_rpc.dart';
 import 'core/environment.dart';
-import 'core/supabase/auth_route.dart';
-import 'features/auth/auth_connection_screen.dart';
 import 'core/stremio/stremio_sync.dart';
 import 'core/logging/app_logger.dart';
 import 'core/logging/crash_reports.dart';
@@ -77,98 +70,9 @@ import 'features/onboarding/boot_error_screen.dart';
 import 'features/onboarding/onboarding_screen.dart';
 import 'features/profiles/profile_launch_gate.dart';
 import 'features/shell/root_shell.dart';
-import 'features/watch_together/ui/party_bar.dart';
 import 'features/companion/companion_catalogue.dart';
 import 'features/companion/remote_session.dart';
-import 'features/watch_together/watch_together_controller.dart';
 import 'core/widget/continue_widget_service.dart';
-
-final _authConnectionPhase = ValueNotifier(AuthConnectionPhase.idle);
-bool _authConnectionVerified = false;
-bool _hadStoredAuthSession = false;
-String? _expectedAuthUserId;
-
-Future<AuthRouteDecision> _selectLaunchAuthRoute() async {
-  // Explicit build overrides are for staging and remain authoritative.
-  if (const bool.hasEnvironment('SUPABASE_URL')) {
-    return const AuthRouteDecision(AuthRoute.cloud, changed: false);
-  }
-  while (true) {
-    final client = http.Client();
-    try {
-      return await AuthRouteResolver(
-        preferences: await SharedPreferences.getInstance(),
-        client: client,
-      ).resolve();
-    } catch (_) {
-      // An unreadable routing cache must never silently select the old authority.
-      final retry = Completer<void>();
-      runApp(
-        MaterialApp(
-          theme: ThemeData.dark(useMaterial3: true),
-          home: Scaffold(
-            body: Center(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Text('Connection settings unavailable'),
-                  const Padding(
-                    padding: EdgeInsets.all(24),
-                    child: Text(
-                      'Connect to the internet and try again.',
-                      textAlign: TextAlign.center,
-                    ),
-                  ),
-                  FilledButton(
-                    onPressed: () {
-                      if (!retry.isCompleted) retry.complete();
-                    },
-                    child: const Text('Try again'),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      );
-      await retry.future;
-    } finally {
-      client.close();
-    }
-  }
-}
-
-Future<bool> _verifyLaunchAuthConnection() async {
-  try {
-    final client = Supabase.instance.client;
-    if (_hadStoredAuthSession || client.auth.currentSession != null) {
-      if (client.auth.currentSession == null) return false;
-      final result = await client.auth.getUser().timeout(
-        const Duration(seconds: 5),
-      );
-      return result.user != null &&
-          (!_hadStoredAuthSession || result.user!.id == _expectedAuthUserId);
-    }
-    final httpClient = http.Client();
-    try {
-      final response = await httpClient
-          .send(
-            http.Request(
-                'GET',
-                Uri.parse('${AuthRoute.active.url}/auth/v1/health'),
-              )
-              ..followRedirects = false
-              ..headers['apikey'] = AuthRoute.active.anonKey,
-          )
-          .timeout(const Duration(seconds: 5));
-      return response.statusCode == 200;
-    } finally {
-      httpClient.close();
-    }
-  } catch (_) {
-    return false;
-  }
-}
 
 /// Image cache budget in MB: about 2% of the phone's RAM, kept between 80 and
 /// 200. Android only (reads /proc/meminfo); anywhere else it is the old 80.
@@ -223,7 +127,6 @@ Future<void> main() async {
           AppLogger.instance.logError(e, st);
         }
       }
-      final authRouteFuture = _selectLaunchAuthRoute();
       // Cap the in-memory image cache so a heavy source's posters + heroes can't
       // pile up and OOM-crash (default is 100 MB; libmpv adds a big native
       // baseline). On-screen images stay full quality; far-off-screen ones reload
@@ -275,60 +178,6 @@ Future<void> main() async {
       final bootOffline = await probeBootOffline(
         host: Uri.tryParse(Environment.vpsSyncUrl)?.host ?? '',
       );
-      final authDecision = await authRouteFuture;
-      AuthRoute.active = authDecision.route;
-      if (authDecision.changed) {
-        final storedSession = (await SharedPreferences.getInstance()).getString(
-          Environment.supabaseSessionStorageKey,
-        );
-        _hadStoredAuthSession = storedSession?.isNotEmpty ?? false;
-        if (_hadStoredAuthSession) {
-          try {
-            final stored = jsonDecode(storedSession!);
-            _expectedAuthUserId = stored['user']['id'] as String?;
-          } catch (_) {
-            /* A malformed saved session must not produce a success message. */
-          }
-        }
-        _authConnectionPhase.value = AuthConnectionPhase.preparing;
-        runApp(
-          MaterialApp(
-            theme: ThemeData.dark(useMaterial3: true),
-            home: const AuthConnectionScreen(
-              phase: AuthConnectionPhase.preparing,
-            ),
-          ),
-        );
-      }
-      var supabaseOk = false;
-      try {
-        // initialize() sets the singleton's client synchronously and only
-        // then awaits session restore — a timeout still leaves a usable
-        // client behind (registrations below dereference it), so even a
-        // probed-offline boot runs it with a short fuse instead of skipping.
-        await Supabase.initialize(
-          url: AuthRoute.active.url,
-          anonKey: AuthRoute.active.anonKey,
-          // TV auth uses QR pairing, not OAuth redirect deep links.
-          // Keep the same saved session across auth hosts and startup retries.
-          authOptions: FlutterAuthClientOptions(
-            detectSessionInUri: !appleTv,
-            localStorage: SharedPreferencesLocalStorage(
-              persistSessionKey: Environment.supabaseSessionStorageKey,
-            ),
-          ),
-        ).timeout(Duration(seconds: bootOffline ? 2 : 8));
-        supabaseOk = true;
-      } catch (e, st) {
-        AppLogger.instance.logError(e, st);
-      }
-      if (authDecision.changed) {
-        _authConnectionVerified =
-            supabaseOk && await _verifyLaunchAuthConnection();
-      }
-      // Boot init failed (dead/slow network) → keep retrying in the background so
-      // login + cloud sync self-heal when the network returns, no restart needed.
-      if (!supabaseOk) unawaited(_retrySupabaseInit());
       // media_kit (libmpv) has no tvOS libs — Apple TV plays via AVPlayer instead.
       // Calling ensureInitialized here prints + throws and used to derail boot.
       // On old Android 8 / Fire TV the native libs can also fail to load; guard
@@ -368,60 +217,6 @@ Future<void> main() async {
       CrashReports.record(error, stack, fatal: true);
     },
   );
-}
-
-/// True once Supabase.initialize has set up its singleton. Accessing
-/// Supabase.instance asserts when init never ran, so probe it via try/catch.
-bool _supabaseReady() {
-  try {
-    Supabase.instance;
-    return true;
-  } catch (_) {
-    return false;
-  }
-}
-
-/// After a boot-time Supabase init failure (dead/slow network), keep retrying in
-/// the background. Once it comes up, re-run the auth restore so a logged-in
-/// user's login + cloud sync reappear WITHOUT an app restart (AuthCubit only
-/// restores once, at boot). Fire-and-forget and bounded — gives up quietly if
-/// the network stays down (next launch will try again).
-Future<void> _retrySupabaseInit() async {
-  for (var attempt = 0; attempt < 15; attempt++) {
-    await Future.delayed(const Duration(seconds: 15));
-    if (_supabaseReady()) break; // a prior attempt already set the client
-    try {
-      await Supabase.initialize(
-        url: AuthRoute.active.url,
-        anonKey: AuthRoute.active.anonKey,
-        // Same pinned persisted-session key as the boot init above.
-        authOptions: FlutterAuthClientOptions(
-          detectSessionInUri: !isAppleTv,
-          localStorage: SharedPreferencesLocalStorage(
-            persistSessionKey: Environment.supabaseSessionStorageKey,
-          ),
-        ),
-      ).timeout(const Duration(seconds: 8));
-      break; // initialized
-    } catch (_) {
-      // still down — try again next loop
-    }
-  }
-  // Client is up now → refresh auth so the UI reflects the restored session.
-  // A boot that probed offline also skipped the profile cloud merge — run it
-  // now that the network is back.
-  if (_supabaseReady() && sl.isRegistered<AuthCubit>()) {
-    try {
-      await sl<AuthCubit>().restore();
-    } catch (_) {}
-    try {
-      if (sl.isRegistered<ViewerProfileStore>()) {
-        await sl<ViewerProfileStore>().loadForUser(
-          displayName: sl<AuthCubit>().state.displayName,
-        );
-      }
-    } catch (_) {}
-  }
 }
 
 /// Boots the app: runs [initDependencies] behind a splash, then builds the
@@ -467,11 +262,6 @@ class _WatchAppState extends State<WatchApp> with WidgetsBindingObserver {
         .then((_) {
           if (!mounted) return;
           setState(() => _bootReady = true);
-          if (_authConnectionPhase.value == AuthConnectionPhase.preparing) {
-            _authConnectionPhase.value = _authConnectionVerified
-                ? AuthConnectionPhase.ready
-                : AuthConnectionPhase.failed;
-          }
           if (isAppleTv) {
             // Never mount RootShell during pushReplacement on tvOS — building the
             // full shell synchronously wedged the isolate for seconds while the
@@ -488,9 +278,6 @@ class _WatchAppState extends State<WatchApp> with WidgetsBindingObserver {
               }
             });
           }
-          WidgetsBinding.instance.addPostFrameCallback((_) {
-            if (mounted) unawaited(_syncBootCloud());
-          });
           if (!_handledLaunchTaps) {
             _handledLaunchTaps = true;
             WidgetsBinding.instance.addPostFrameCallback(
@@ -500,9 +287,6 @@ class _WatchAppState extends State<WatchApp> with WidgetsBindingObserver {
         })
         .catchError((Object e, StackTrace st) {
           if (!mounted) return;
-          if (_authConnectionPhase.value == AuthConnectionPhase.preparing) {
-            _authConnectionPhase.value = AuthConnectionPhase.failed;
-          }
           setState(() {
             _bootFailed = true;
             _bootError = e;
@@ -742,32 +526,11 @@ class _WatchAppState extends State<WatchApp> with WidgetsBindingObserver {
   void _syncOnResume() => _syncLibrary(maxAge: _syncFreshness);
 
   void _syncLibrary({required Duration maxAge}) {
+    // Guest-only build: no cloud library to pull. Stremio's own local cache is
+    // still refreshed on resume.
     if (sl.isRegistered<StremioSync>()) {
       unawaited(sl<StremioSync>().refresh(maxAge: maxAge));
     }
-    if (!sl.isRegistered<AuthCubit>() || !sl<AuthCubit>().state.isLoggedIn) {
-      return;
-    }
-    unawaited(() async {
-      await Future.wait([
-        sl<MyListStore>().pullFromCloudIfStale(maxAge: maxAge),
-        sl<WatchHistory>().pullFromCloudIfStale(maxAge: maxAge),
-        sl<ReadHistory>().pullFromCloudIfStale(maxAge: maxAge),
-        // My List categories ride the same trigger — two small SELECTs, and
-        // they have to arrive with the list they label.
-        sl<CategoryStore>().pullFromCloudIfStale(maxAge: maxAge),
-        sl<SeriesGroupStore>().pullFromCloudIfStale(maxAge: maxAge),
-      ]);
-      await Future.wait([
-        sl<MyListStore>().retryPending(),
-        sl<WatchHistory>().retryPending(),
-        sl<ReadHistory>().retryPending(),
-      ]);
-      // Subscribed shows and notifications; their own, longer freshness.
-      if (sl.isRegistered<NotifySync>()) {
-        await sl<NotifySync>().reconcileIfStale();
-      }
-    }());
   }
 
   /// Init deps, then (for returning users) kick off the Home fetch so its rows
@@ -865,113 +628,17 @@ class _WatchAppState extends State<WatchApp> with WidgetsBindingObserver {
     if (elapsed < minSplash) await Future.delayed(minSplash - elapsed);
   }
 
-  /// Refresh cloud data after local startup has released the splash.
-  Future<void> _syncBootCloud() async {
-    if (widget.bootOffline || !mounted) return;
-    final auth = sl<AuthCubit>();
-    final userId = auth.state.user?.id;
-    if (!auth.state.isLoggedIn || userId == null) return;
-    bool isCurrentUser() => mounted && auth.state.user?.id == userId;
-    try {
-      await sl<ViewerProfileStore>()
-          .loadForUser(displayName: auth.state.displayName)
-          .timeout(const Duration(seconds: 15));
-      if (!isCurrentUser()) return;
-      final profileId = sl<ViewerProfileStore>().activeId;
-      // Before anything is pulled: if this phone last belonged to a different
-      // account, its lists are wiped first so they can't be uploaded into this
-      // one (see NotifySync.adoptUser).
-      if (sl.isRegistered<NotifySync>()) {
-        await sl<NotifySync>().adoptUser(userId);
-        unawaited(sl<NotifySync>().reconcileIfStale());
-      }
-      await Future.wait([
-        sl<MyListStore>().seedCloudIfNeeded(),
-        sl<WatchHistory>().seedCloudIfNeeded(),
-        sl<ReadHistory>().seedCloudIfNeeded(),
-      ]).timeout(const Duration(seconds: 8));
-      if (!isCurrentUser() || sl<ViewerProfileStore>().activeId != profileId) {
-        return;
-      }
-      await Future.wait([
-        sl<MyListStore>().pullFromCloudIfStale(maxAge: _syncFreshness),
-        sl<WatchHistory>().pullFromCloudIfStale(maxAge: _syncFreshness),
-        sl<ReadHistory>().pullFromCloudIfStale(maxAge: _syncFreshness),
-        sl<CategoryStore>().pullFromCloudIfStale(maxAge: _syncFreshness),
-        sl<SeriesGroupStore>().pullFromCloudIfStale(maxAge: _syncFreshness),
-      ]).timeout(const Duration(seconds: 6));
-      if (!isCurrentUser() || sl<ViewerProfileStore>().activeId != profileId) {
-        return;
-      }
-      await Future.wait([
-        sl<MyListStore>().retryPending(),
-        sl<WatchHistory>().retryPending(),
-        sl<ReadHistory>().retryPending(),
-      ]);
-    } catch (error, stack) {
-      AppLogger.instance.logError(error, stack);
-    } finally {
-      if (isCurrentUser() && sl.isRegistered<MatchStore>()) {
-        unawaited(
-          HistoryCanonicalMerge.runOnce(
-            history: sl<WatchHistory>(),
-            resume: sl<ResumeStore>(),
-            matches: sl<MatchStore>(),
-          ),
-        );
-      }
-    }
-  }
-
-  /// Cloud-sync the library on in-session auth changes: pull on login, wipe the
-  /// local cache on logout. Boot-time restore uses [_run] and [_syncBootCloud].
+  /// Guest-only build: auth never changes to a remote account. Keep the local
+  /// profile store in sync with the guest identity and show Home.
   Future<void> _onAuthChange(BuildContext context, AuthState state) async {
-    if (state.status == AuthStatus.authenticated) {
-      await sl<ViewerProfileStore>().loadForUser(
-        displayName: state.displayName,
-      );
-      Future<void> sync() async {
-        await sl<MyListStore>().seedCloudIfNeeded();
-        await sl<WatchHistory>().seedCloudIfNeeded();
-        await sl<ReadHistory>().seedCloudIfNeeded();
-        await sl<MyListStore>().pullFromCloud();
-        await sl<WatchHistory>().pullFromCloud();
-        await sl<ReadHistory>().pullFromCloud();
-        await sl<CategoryStore>().pullFromCloud();
-        unawaited(
-          Future.wait([
-            sl<MyListStore>().retryPending(),
-            sl<WatchHistory>().retryPending(),
-            sl<ReadHistory>().retryPending(),
-          ]),
-        );
-        if (!sl.isRegistered<AppMode>() ||
-            !sl<AppMode>().isTv ||
-            tvosProvidersReady) {
-          sl<HomeCubit>().load();
-        }
-      }
-
-      // Subscribed shows and notifications follow the account: adopt it (which
-      // wipes another account's leftovers first), then merge both ways.
-      final uid = state.user?.id;
-      if (uid != null && sl.isRegistered<NotifySync>()) {
-        await sl<NotifySync>().adoptUser(uid);
-        unawaited(sl<NotifySync>().reconcile());
-      }
-      if (isAppleTv) {
-        unawaited(
-          sync().timeout(const Duration(seconds: 20)).catchError((_) {}),
-        );
-      } else {
-        await sync();
-      }
-    } else if (state.status == AuthStatus.unauthenticated) {
-      if (sl.isRegistered<NotifySync>()) await sl<NotifySync>().forgetUser();
-      await sl<ViewerProfileStore>().loadForUser();
-      await sl<MyListStore>().clearLocal();
-      await sl<WatchHistory>().clearLocal();
-      await sl<ReadHistory>().clearLocal();
+    if (state.status != AuthStatus.authenticated) return;
+    await sl<ViewerProfileStore>().loadForUser(
+      displayName: state.displayName,
+    );
+    if (!sl.isRegistered<AppMode>() ||
+        !sl<AppMode>().isTv ||
+        tvosProvidersReady) {
+      sl<HomeCubit>().load();
     }
   }
 
@@ -1143,34 +810,19 @@ class _WatchAppState extends State<WatchApp> with WidgetsBindingObserver {
                           ),
                         ),
                       ),
-                    if (WatchTogetherController.isEnabled)
-                      const Positioned(
-                        top: 0,
-                        left: 0,
-                        right: 0,
-                        child: SafeArea(
-                          child: Align(
-                            alignment: Alignment.topCenter,
-                            child: PartyBar(),
-                          ),
-                        ),
-                      ),
                   ],
                 )
               : (child ?? const SizedBox.shrink());
           final isTv = sl.isRegistered<AppMode>() && sl<AppMode>().isTv;
           return PosterCardScope(
-            child: AuthConnectionOverlay(
-              phase: _authConnectionPhase,
-              child: isTv
-                  ? TvViewport(child: content)
-                  : (Platform.isAndroid || Platform.isIOS) && shellFeatures
-                  ? InAppMiniPlayerHost(
-                      dockedPlayer: dockedPlayer,
-                      child: NativePlayerFreeze(child: content),
-                    )
-                  : content,
-            ),
+            child: isTv
+                ? TvViewport(child: content)
+                : (Platform.isAndroid || Platform.isIOS) && shellFeatures
+                ? InAppMiniPlayerHost(
+                    dockedPlayer: dockedPlayer,
+                    child: NativePlayerFreeze(child: content),
+                  )
+                : content,
           );
         },
       ),

@@ -24,8 +24,6 @@ import '../../core/tv/tv_focusable.dart';
 import '../../core/tv/tv_shell_tab_scope.dart';
 import '../../core/ui/dock_visibility.dart';
 import '../auth/auth_cubit.dart';
-import '../auth/auth_screens_tv.dart';
-import '../auth/reconnect.dart';
 import '../downloads/downloads_screen.dart';
 import '../../l10n/l10n.dart';
 import '../home/cubit/home_cubit.dart';
@@ -69,7 +67,7 @@ class _RailItem {
   final String iconAsset;
 }
 
-enum _AvatarAction { changeProfile, logOut }
+enum _AvatarAction { changeProfile }
 
 const int _kRailItemCount = 6;
 const int _kMyListRailItem = 2;
@@ -616,11 +614,6 @@ class _RootShellTvState extends State<RootShellTv> with WidgetsBindingObserver {
             ),
             TextButton(
               onPressed: () =>
-                  Navigator.of(dialogContext).pop(_AvatarAction.logOut),
-              child: Text(l10n.logOut),
-            ),
-            TextButton(
-              onPressed: () =>
                   Navigator.of(dialogContext).pop(_AvatarAction.changeProfile),
               child: Text(l10n.change),
             ),
@@ -629,10 +622,6 @@ class _RootShellTvState extends State<RootShellTv> with WidgetsBindingObserver {
       },
     );
     if (!mounted || action == null) return;
-    if (action == _AvatarAction.logOut) {
-      await safeLogout(context);
-      return;
-    }
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => const ViewerProfilesScreen(selectionOnly: true),
@@ -649,23 +638,13 @@ class _RootShellTvState extends State<RootShellTv> with WidgetsBindingObserver {
       final profile = sl.isRegistered<ViewerProfileStore>()
           ? sl<ViewerProfileStore>().activeProfile
           : null;
-      final name = auth.isLoggedIn
-          ? (profile?.name ?? auth.displayName)
-          : context.l10n.signIn;
+      final name = profile?.name ?? auth.displayName;
       final avatar = profile?.photoUrl ?? auth.avatarUrl;
       return TvFocusable(
         key: const ValueKey('tv-nav-avatar'),
         variant: TvFocusVariant.none,
         semanticLabel: name,
-        onTap: () {
-          if (auth.isLoggedIn) {
-            _confirmProfileSwitch();
-          } else {
-            Navigator.of(context).push(
-              MaterialPageRoute<void>(builder: (_) => const LoginScreenTv()),
-            );
-          }
-        },
+        onTap: _confirmProfileSwitch,
         builder: (focused) => SizedBox(
           height: 42,
           child: Row(
@@ -726,7 +705,7 @@ class _RootShellTvState extends State<RootShellTv> with WidgetsBindingObserver {
             Image.asset('assets/icon/logo_mark.png', width: 34, height: 34),
             const SizedBox(width: 10),
             const Text(
-              'Zangetsu',
+              'Genjutsu',
               style: TextStyle(
                 color: Colors.white,
                 fontSize: 20,

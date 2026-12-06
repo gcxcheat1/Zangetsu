@@ -1,7 +1,6 @@
 import 'package:dio/dio.dart';
 
 import '../environment.dart';
-import '../supabase/supabase_service.dart';
 import 'profile_avatar_reference.dart';
 
 class KlipyGif {
@@ -56,13 +55,8 @@ class KlipyGifService {
     ),
     baseUrl:
         '${Environment.vpsSyncUrl.replaceFirst(RegExp(r'/+$'), '')}/klipy/v1',
-    accessToken: () {
-      try {
-        return SupabaseService().client.auth.currentSession?.accessToken;
-      } catch (_) {
-        return null;
-      }
-    },
+    // Guest-only build: the public Klipy proxy needs no account token.
+    accessToken: () => null,
   );
 
   final Dio _dio;

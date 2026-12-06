@@ -1,5 +1,4 @@
 import '../environment.dart';
-import '../supabase/auth_route.dart';
 
 /// Encodes TV pairing links and parses incoming pair URLs from either the
 /// website (`https://zangetsu.online/pair/…`) or the `zangetsu://pair` deeplink.
@@ -65,7 +64,6 @@ class PairLink {
     String? authority,
   }) => {
     'code': code,
-    if ((authority ?? AuthRoute.active.authority) == 'vps') 'auth': 'vps',
     if (nonce != null && nonce.isNotEmpty) 'nonce': nonce,
     if (trackers) 'trackers': '1',
   };
