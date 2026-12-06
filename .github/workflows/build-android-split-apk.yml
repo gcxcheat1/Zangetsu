@@ -1,4 +1,3 @@
-
 name: Build Android Split APKs (ARMv7 & ARM64)
 
 on:
@@ -16,15 +15,48 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  build:
-    name: Build ARMv7 & ARM64
+  check:
+    name: Analyze & Test
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: "3.44.7"
+          channel: stable
+          cache: true
+
+      - name: Install Dependencies
+        run: flutter pub get --suppress-analytics
+
+      - name: Analyze Sources
+        run: flutter analyze lib --no-fatal-infos --no-fatal-warnings
+
+      - name: Run Tests
+        run: flutter test test/core/download/ test/download/ --reporter compact
+
+  build:
+    name: Build ${{ matrix.label }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - abi: arm64-v8a
+            platform: android-arm64
+            label: ARM64
+          - abi: armeabi-v7a
+            platform: android-arm
+            label: ARMv7
 
     env:
       ZANGETSU_NO_DISCORD: "1"
       CI: "true"
-      GRADLE_OPTS: "-Dorg.gradle.daemon=false -Dorg.gradle.parallel=true -Dorg.gradle.caching=true"
 
     steps:
       - name: Checkout
@@ -37,7 +69,11 @@ jobs:
             /opt/ghc \
             /usr/local/.ghcup \
             /usr/share/swift \
-            /opt/hostedtoolcache/CodeQL
+            /usr/local/share/boost \
+            /opt/hostedtoolcache/CodeQL \
+            /usr/local/share/chromium
+          sudo apt-get clean
+          docker system prune -af || true
           df -h
 
       - name: Setup Java 17
@@ -53,75 +89,22 @@ jobs:
           channel: stable
           cache: true
 
-      - name: Cache Gradle
-        uses: actions/cache@v4
-        with:
-          path: |
-            ~/.gradle/caches
-            ~/.gradle/wrapper
-          key: gradle-${{ runner.os }}-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties', 'gradle/libs.versions.toml') }}
-          restore-keys: |
-            gradle-${{ runner.os }}-
+      - name: Build ${{ matrix.label }} Split APK
+        run: bash tool/build_android_split_apk.sh ${{ matrix.platform }}
 
-      - name: Cache Pub Dependencies
-        uses: actions/cache@v4
-        with:
-          path: |
-            ~/.pub-cache
-          key: flutter-pub-${{ runner.os }}-${{ hashFiles('pubspec.lock') }}
-          restore-keys: |
-            flutter-pub-${{ runner.os }}-
-
-      - name: Install Dependencies
-        run: flutter pub get --suppress-analytics
-
-      - name: Analyze Sources
-        run: flutter analyze lib --no-fatal-infos --no-fatal-warnings
-
-      - name: Run Tests
-        run: flutter test test/core/download/ test/download/ --reporter compact
-
-      - name: Build Split APKs
+      - name: Verify & Rename APK
         run: |
-          flutter build apk \
-            --release \
-            --split-per-abi \
-            --target-platform android-arm,android-arm64 \
-            --no-pub
+          APK="build/app/outputs/flutter-apk/app-${{ matrix.abi }}-release.apk"
+          test -f "$APK"
+          mkdir -p artifacts
+          cp "$APK" "artifacts/Akatsuki-${{ matrix.label }}.apk"
+          ls -lh artifacts/
 
-      - name: Verify APKs
-        run: |
-          APK_DIR="build/app/outputs/flutter-apk"
-
-          test -f "$APK_DIR/app-armeabi-v7a-release.apk"
-          test -f "$APK_DIR/app-arm64-v8a-release.apk"
-
-          echo "Both APKs generated successfully."
-          du -h "$APK_DIR"/*.apk
-
-      - name: Upload ARMv7 APK
+      - name: Upload ${{ matrix.label }} APK
         uses: actions/upload-artifact@v4
         with:
-          name: Zangetsu-ARMv7
-          path: build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk
+          name: Akatsuki-${{ matrix.label }}
+          path: artifacts/Akatsuki-${{ matrix.label }}.apk
           compression-level: 0
           retention-days: 30
           if-no-files-found: error
-
-      - name: Upload ARM64 APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: Zangetsu-ARM64
-          path: build/app/outputs/flutter-apk/app-arm64-v8a-release.apk
-          compression-level: 0
-          retention-days: 30
-          if-no-files-found: error
-
-      - name: Build Summary
-        if: success()
-        run: |
-          echo "## Zangetsu Android Build" >> "$GITHUB_STEP_SUMMARY"
-          echo "Build completed successfully!" >> "$GITHUB_STEP_SUMMARY"
-          echo "" >> "$GITHUB_STEP_SUMMARY"
-          echo "- ARMv7: Successful" >> "$GITHUB_STEP_SUMMARY"
-          echo "- ARM64: Successful" >> "$GITHUB_STEP_SUMMARY"
