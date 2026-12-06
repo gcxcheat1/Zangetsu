@@ -111,12 +111,19 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   late Directory tempDir;
-  late DownloadManager manager;
+  DownloadManager? manager;
   late _FakeTorrentDownloadService torrentSvc;
 
-  setUp(() async {
+  setUpAll(() {
     debugDefaultTargetPlatformOverride = TargetPlatform.linux;
     FileDownloader(persistentStorage: _TestDownloaderStorage());
+  });
+
+  tearDownAll(() {
+    debugDefaultTargetPlatformOverride = null;
+  });
+
+  setUp(() async {
     tempDir = await Directory.systemTemp.createTemp('dl_playback_throttle');
     hiveBoxDir = tempDir.path;
     Hive.init(tempDir.path);
@@ -127,27 +134,28 @@ void main() {
   });
 
   tearDown(() async {
-    manager.dispose();
+    manager?.dispose();
+    manager = null;
     await Hive.close();
-    debugDefaultTargetPlatformOverride = null;
     hiveBoxDir = null;
     if (await tempDir.exists()) await tempDir.delete(recursive: true);
   });
 
   test('setPlaybackActive ref-counts overlapping player tokens', () {
-    expect(manager.isPlaybackActive, isFalse);
+    final m = manager!;
+    expect(m.isPlaybackActive, isFalse);
 
-    manager.setPlaybackActive(true, source: 'phone_1');
-    expect(manager.isPlaybackActive, isTrue);
+    m.setPlaybackActive(true, source: 'phone_1');
+    expect(m.isPlaybackActive, isTrue);
 
-    manager.setPlaybackActive(true, source: 'mpv_2');
-    expect(manager.isPlaybackActive, isTrue);
+    m.setPlaybackActive(true, source: 'mpv_2');
+    expect(m.isPlaybackActive, isTrue);
 
-    manager.setPlaybackActive(false, source: 'phone_1');
-    expect(manager.isPlaybackActive, isTrue);
+    m.setPlaybackActive(false, source: 'phone_1');
+    expect(m.isPlaybackActive, isTrue);
 
-    manager.setPlaybackActive(false, source: 'mpv_2');
-    expect(manager.isPlaybackActive, isFalse);
+    m.setPlaybackActive(false, source: 'mpv_2');
+    expect(m.isPlaybackActive, isFalse);
   });
 
   test('HlsDownloader decrypts multiple segments in throttled mode', () async {
