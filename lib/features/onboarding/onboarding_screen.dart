@@ -4,7 +4,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../../core/ui/splash_style.dart';
-import 'bankai_splash.dart';
+import 'genjutsu_splash.dart';
 import 'package:hive/hive.dart';
 
 import '../../core/app_mode.dart';
@@ -83,10 +83,20 @@ class _SplashScreenState extends State<SplashScreen>
           if (_bankai) {
             return Center(
               child: LayoutBuilder(
-                builder: (context, box) => BankaiSplash(
-                  progress: _c.value,
-                  size: math.min(box.maxWidth * 0.62, 320),
-                ),
+                builder: (context, box) {
+                  final enter = Curves.easeOutCubic.transform(
+                    _c.value.clamp(0.0, 1.0),
+                  );
+                  return Opacity(
+                    opacity: _fade.value,
+                    child: Transform.scale(
+                      scale: 0.94 + 0.06 * enter,
+                      child: GenjutsuSplash(
+                        size: math.min(box.maxWidth * 0.62, 320),
+                      ),
+                    ),
+                  );
+                },
               ),
             );
           }

@@ -68,18 +68,18 @@ class DownloadPrefs {
   static const int parallelMin = 1;
   static const int parallelMax = 10;
   static const int connectionsMin = 1;
-  static const int connectionsMax = 8;
+  static const int connectionsMax = 16;
 
-  /// How many different episodes download at the same time. Default 3.
+  /// How many different episodes download at the same time. Default 4.
   int get parallelDownloads =>
-      (_box.get('parallel') as int? ?? 3).clamp(parallelMin, parallelMax);
+      (_box.get('parallel') as int? ?? 4).clamp(parallelMin, parallelMax);
 
   Future<void> setParallelDownloads(int n) =>
       _box.put('parallel', n.clamp(parallelMin, parallelMax));
 
-  /// How many segment connections a single HLS download uses. Default 4.
+  /// How many segment connections a single HLS download uses. Default 8.
   int get connectionsPerDownload =>
-      (_box.get('connections') as int? ?? 4).clamp(connectionsMin, connectionsMax);
+      (_box.get('connections') as int? ?? 8).clamp(connectionsMin, connectionsMax);
 
   Future<void> setConnectionsPerDownload(int n) =>
       _box.put('connections', n.clamp(connectionsMin, connectionsMax));

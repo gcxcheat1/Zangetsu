@@ -23,8 +23,8 @@ class HlsDownloader {
 
   final Dio _dio;
 
-  static const int _concurrency = 4; // parallel segment fetches
-  static const int _maxAhead = 32; // cap out-of-order buffer (memory bound)
+  static const int _concurrency = 8; // parallel segment fetches
+  static const int _maxAhead = 64; // cap out-of-order buffer (memory bound)
 
   /// Tries per segment. Three, not more: a segment that fails three times with
   /// a growing gap between attempts is not a blip, and a thousand-segment

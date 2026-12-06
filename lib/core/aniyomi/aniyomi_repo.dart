@@ -284,6 +284,13 @@ class AniyomiRepo {
           continue;
         }
         if (body == null || body.trim().isEmpty) continue;
+        // An FTP/NAS folder served over http often answers a missing file with
+        // its HTML directory listing and a 200. Keep walking the index names
+        // instead of failing on the first one the server doesn't publish.
+        if (MihonRepo.looksLikeHtml(body)) {
+          lastError = 'index.json is an HTML page, not JSON';
+          continue;
+        }
         // Reachable and non-empty: this IS the repo's index, so a parse failure
         // is the answer and it propagates. Falling through to index.min.json
         // here would hide the next schema change behind whatever legacy stub

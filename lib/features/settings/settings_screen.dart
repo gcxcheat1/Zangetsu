@@ -68,11 +68,10 @@ import '../../core/tv/tv_list_focusable.dart';
 
 import '../../core/ui/dock_visibility.dart';
 import '../../core/ui/team_section.dart';
-import 'contributors_screen.dart';
-import 'donate_screen.dart';
 import '../auth/auth_cubit.dart';
 import '../profiles/viewer_profiles_screen.dart';
 import '../onboarding/how_it_works.dart';
+import '../backup/backup_screen.dart';
 import '../notify/subscriptions_screen.dart';
 import '../sources/source_health_screen.dart';
 import '../sources/sources_screen.dart';
@@ -1232,6 +1231,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
     ),
     _SettingsEntry(
       section: SettingsSection.advanced,
+      icon: Icons.backup_outlined,
+      title: l10n.backupAndRestore,
+      subtitle: l10n.backupAndRestoreSubtitle,
+      keywords:
+          'backup restore local file export import device move transfer',
+      onTap: () => _push(const BackupScreen()),
+    ),
+    _SettingsEntry(
+      section: SettingsSection.advanced,
       id: LeafParent.privacy,
       icon: Icons.shield_outlined,
       title: l10n.privacy,
@@ -1260,8 +1268,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       subtitle: 'v$kAppVersion',
       keywords:
           'about version app info license developers credits team '
-          'contributors social discord telegram how it works guide '
-          'check updates upgrade latest beta prerelease support donate coffee',
+          'developer social instagram github how it works guide ',
       onTap: () => _push(const AboutSettingsScreen()),
     ),
   ];

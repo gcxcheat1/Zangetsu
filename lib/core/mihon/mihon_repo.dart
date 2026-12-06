@@ -183,6 +183,15 @@ class MihonRepo {
     return entries;
   }
 
+  /// True for a directory-listing / error page. Those arrive with a 2xx from
+  /// plain HTTP file servers when a file is absent, and must not be mistaken
+  /// for the repo's index.
+  static bool looksLikeHtml(String body) {
+    final t = body.trimLeft();
+    return t.startsWith('<') ||
+        t.toLowerCase().startsWith('<!doctype');
+  }
+
   static String _str(Object? v) => v == null ? '' : '$v';
 
   static int _int(Object? v) =>
@@ -252,6 +261,16 @@ class MihonRepo {
           continue;
         }
         if (body == null || body.trim().isEmpty) continue;
+        // A self-hosted repo (an FTP/NAS folder served over http, most
+        // commonly) answers a missing index with the directory-listing HTML
+        // and a 200, not a 404. Treat that as "this file isn't here" and keep
+        // walking the index list — otherwise a repo that only publishes
+        // index.min.json looked broken on exactly the setups this app is
+        // supposed to support.
+        if (looksLikeHtml(body)) {
+          lastError = 'index.json is an HTML page, not JSON';
+          continue;
+        }
         // Reachable and non-empty: this IS the repo's index, so a parse
         // failure is the answer and it propagates. Falling through to
         // index.min.json here would hide the next schema change behind

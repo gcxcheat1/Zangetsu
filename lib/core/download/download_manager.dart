@@ -836,13 +836,13 @@ class DownloadManager extends ChangeNotifier {
     notifyListeners();
     HlsDownloadJournal? journal;
     try {
-      final docs = await getApplicationDocumentsDirectory();
+      final tmp = await getTemporaryDirectory();
       final safeShow = _safe(rec.showTitle);
-      final dir = Directory('${docs.path}/$_sharedDir/$safeShow');
+      final dir = Directory('${tmp.path}/hls_tmp/$safeShow');
       await dir.create(recursive: true);
-      // Download the concatenated TS to a local temp with an honest .ts name;
-      // the main isolate finalizes it (remux → real .mp4 on Android, else keep
-      // the .ts) once the service reports done — see _finalizeHls.
+      // Download the concatenated TS to a cache temp with an honest .ts name;
+      // the main isolate finalizes it (remux → real .mp4 into app/user storage
+      // on Android, then deletes the cache .ts) — see _finalizeHls.
       final outputPath =
           '${dir.path}/${safeShow}_E${rec.episodeNumber?.toInt() ?? ''}'
           '_${_safe(rec.quality)}.ts';
@@ -998,10 +998,14 @@ class DownloadManager extends ChangeNotifier {
       return await _moveToVolume(tsPath, customUri!, dir) ?? tsPath;
     }
 
-    // ── Picked SAF folder / default public Downloads (unchanged) ──
+    // ── Picked SAF folder / default public Downloads / private storage ──
     var publish = tsPath; // already an honest .ts
     if (Platform.isAndroid) {
-      final mp4 = _withExt(tsPath, 'mp4');
+      final docs = await getApplicationDocumentsDirectory();
+      final docsDir = Directory('${docs.path}/$dir');
+      await docsDir.create(recursive: true);
+      final mp4 =
+          '${docsDir.path}/${_withExt(tsPath.split('/').last, 'mp4')}';
       final remuxed = mp4 != tsPath && await _remuxToMp4(tsPath, mp4);
       debugPrint(
         '[dl] HLS finalize: ${remuxed ? 'remuxed to mp4' : 'kept .ts'}',

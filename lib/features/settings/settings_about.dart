@@ -14,7 +14,7 @@ class AboutSettingsScreen extends StatefulWidget {
 }
 
 class _AboutSettingsScreenState extends State<AboutSettingsScreen> {
-  static const String _websiteUrl = 'https://zangetsu.online';
+  static const String _instagramUrl = 'https://instagram.com/alvi_fps';
   static const String _telegramUrl = 'https://t.me/+9mQlsdvDlo83Mjk1';
   static const String _discordUrl = kDiscordInviteUrl;
   static const String _githubUrl = 'https://github.com/gcxcheat1/Zangetsu';
@@ -40,25 +40,15 @@ class _AboutSettingsScreenState extends State<AboutSettingsScreen> {
         children: [
           const _ProfileCard(),
           const SizedBox(height: 24),
-          // Contributors — above Social, opens the full list.
-          SettingsCard(
-            children: [
-              SettingsTile(
-                autofocus: true,
-                icon: Icons.group_rounded,
-                title: context.l10n.contributors,
-                onTap: () => _push(const ContributorsScreen()),
-              ),
-            ],
-          ),
           SettingsSectionLabel(context.l10n.social, muted: true),
           SettingsCard(
             children: [
               SettingsTile(
-                icon: Icons.language_rounded,
-                title: context.l10n.website,
-                subtitle: 'zangetsu.online',
-                onTap: () => _open(_websiteUrl),
+                autofocus: true,
+                icon: Icons.camera_alt_outlined,
+                title: 'Instagram',
+                subtitle: '@alvi_fps',
+                onTap: () => _open(_instagramUrl),
               ),
               SettingsTile(
                 icon: Icons.send_rounded,
@@ -88,12 +78,6 @@ class _AboutSettingsScreenState extends State<AboutSettingsScreen> {
                 title: context.l10n.howItWorks,
                 subtitle: context.l10n.howItWorksSubtitle,
                 onTap: () => _push(const HowItWorksScreen()),
-              ),
-              SettingsTile(
-                icon: Icons.favorite_border_rounded,
-                title: context.l10n.supportTheApp,
-                subtitle: context.l10n.buyMeACoffee,
-                onTap: () => _push(const DonateScreen()),
               ),
               if (sl.isRegistered<AppMode>() &&
                   sl<AppMode>().isTv &&
@@ -132,8 +116,21 @@ class _ProfileCard extends StatelessWidget {
     return Column(
       children: [
         const SizedBox(height: 6),
-        Image.asset('assets/icon/logo_mark.png', height: 96),
-        const SizedBox(height: 16),
+        // The animated mark is the brand's launch animation; using the same
+        // asset here keeps About and the splash in step. ClipOval keeps the
+        // GIF's square frame from showing against the page.
+        ClipOval(
+          child: Image.asset(
+            'assets/brand/genjutsu_splash.gif',
+            width: 148,
+            height: 148,
+            fit: BoxFit.cover,
+            filterQuality: FilterQuality.medium,
+            errorBuilder: (_, _, _) =>
+                Image.asset('assets/icon/logo_mark.png', height: 96),
+          ),
+        ),
+        const SizedBox(height: 12),
         Text(kAppName, style: AppText.largeTitle.copyWith(fontSize: 25)),
         const SizedBox(height: 3),
         Text(
@@ -160,7 +157,7 @@ class _DeveloperRow extends StatelessWidget {
         child: InkWell(
           borderRadius: BorderRadius.circular(14),
           onTap: () async {
-            final uri = Uri.parse('https://github.com/spyou');
+            final uri = Uri.parse('https://github.com/gcxcheat1');
             if (!await launchUrl(uri, mode: LaunchMode.externalApplication)) {
               await launchUrl(uri, mode: LaunchMode.platformDefault);
             }
@@ -174,10 +171,13 @@ class _DeveloperRow extends StatelessWidget {
             ),
             child: Row(
               children: [
-                const TeamAvatar(
-                  url: 'https://github.com/spyou.png?size=200',
-                  name: 'Spyou',
-                  size: 46,
+                ClipOval(
+                  child: Image.asset(
+                    'assets/icon/developer_avatar.png',
+                    width: 46,
+                    height: 46,
+                    fit: BoxFit.cover,
+                  ),
                 ),
                 const SizedBox(width: 14),
                 Expanded(
@@ -185,7 +185,7 @@ class _DeveloperRow extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'Spyou',
+                        'gcxcheat1',
                         style: AppText.headline.copyWith(
                           color: AppColors.textPrimary,
                           fontWeight: FontWeight.w700,

@@ -299,6 +299,10 @@ flutter:
     - assets/icon/wordmark.png
     # Square app icon — shown on the About screen.
     - assets/icon/app_icon.png
+    # Animated brand mark used by the splash and the About header.
+    - assets/brand/genjutsu_splash.gif
+    # Developer card portrait (the fork owner's GitHub avatar).
+    - assets/icon/developer_avatar.png
     # Launcher-icon previews for the Appearance picker (mipmaps are not
     # reachable from Dart, so the choices are bundled as normal assets).
     - assets/icon/preview_crescent.png
