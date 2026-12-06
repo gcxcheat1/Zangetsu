@@ -88,7 +88,7 @@ String _uuidV4() {
 
 /// Inert transport seam: guest-only builds have no cloud backend.
 class SeriesGroupRemote {
-  SeriesGroupRemote([Object? service, {Object? vpsClient, Object? accessToken}]);
+  SeriesGroupRemote([Object? service]);
 
   Future<List<Map<String, dynamic>>> groupsFor(String uid) async => const [];
 

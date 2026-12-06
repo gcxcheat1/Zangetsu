@@ -19,7 +19,7 @@ abstract class NotifyRemote {
 
 /// Inert transport seam: guest-only builds have no cloud backend.
 class CloudNotifyRemote implements NotifyRemote {
-  CloudNotifyRemote([Object? service, {Object? vpsClient, Object? accessToken}]);
+  CloudNotifyRemote([Object? service]);
 
   @override
   Future<List<Map<String, dynamic>>> subscriptions(String uid) async => const [];

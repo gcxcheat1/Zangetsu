@@ -71,7 +71,7 @@ String _uuidV4() {
 
 /// Inert transport seam: guest-only builds have no cloud backend.
 class CategoryRemote {
-  CategoryRemote([Object? service, {Object? vpsClient, Object? accessToken}]);
+  CategoryRemote([Object? service]);
 
   Future<List<Map<String, dynamic>>> categoriesFor(
     String uid, {

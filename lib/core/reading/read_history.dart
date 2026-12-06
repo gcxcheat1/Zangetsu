@@ -147,7 +147,7 @@ class ReadEntry {
 
 /// Inert transport seam: guest-only builds have no cloud backend.
 class ReadingHistoryRemote {
-  ReadingHistoryRemote([Object? service, {Object? vpsClient, Object? accessToken}]);
+  ReadingHistoryRemote([Object? service]);
 
   static const int pageSize = 200;
 

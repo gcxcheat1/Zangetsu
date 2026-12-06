@@ -57,7 +57,7 @@ class HistoryEntry {
 
 /// Inert transport seam: guest-only builds have no cloud backend.
 class HistoryRemote {
-  HistoryRemote([Object? service, {Object? vpsClient, Object? accessToken}]);
+  HistoryRemote([Object? service]);
 
   static const int pageSize = 200;
 

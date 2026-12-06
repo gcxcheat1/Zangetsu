@@ -18,7 +18,7 @@ import '../profiles/profile_scope.dart';
 /// Inert transport seam: guest-only builds have no cloud backend, so every
 /// call is a no-op. Kept so the store's local logic stays unchanged.
 class MyListRemote {
-  MyListRemote([Object? service, {Object? vpsClient, Object? accessToken}]);
+  MyListRemote([Object? service]);
 
   Future<void> upsert(Map<String, dynamic> row) async {}
 

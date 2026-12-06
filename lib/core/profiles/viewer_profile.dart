@@ -90,7 +90,7 @@ class ViewerProfile {
 
 /// Inert transport seam: guest-only builds keep profiles in Hive.
 class ViewerProfileRemote {
-  ViewerProfileRemote([Object? service, {Object? vpsClient, Object? accessToken}]);
+  ViewerProfileRemote([Object? service]);
 
   Future<List<Map<String, dynamic>>> listFor(String userId) async => const [];
 
