@@ -110,7 +110,6 @@ class SourceCatalogueHomeContentState
   int _generation = 0;
   StremioManager? _stremioManager;
   late final Listenable _nativeSources = Listenable.merge([
-    if (sl.isRegistered<ProviderManager>()) sl<ProviderManager>(),
     if (sl.isRegistered<CloudStreamManager>()) sl<CloudStreamManager>(),
     if (sl.isRegistered<AniyomiManager>()) sl<AniyomiManager>(),
     if (sl.isRegistered<MihonManager>()) sl<MihonManager>(),
