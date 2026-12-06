@@ -1638,40 +1638,6 @@ class _MyListViewState extends State<_MyListView> with WidgetsBindingObserver {
   // ── Empty / sign-in ────────────────────────────────────────────────────────
 
   Widget _empty(BuildContext context) {
-    final auth = context.watch<AuthCubit>().state;
-    if (!auth.isLoggedIn) {
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(32),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Icon(
-                Icons.bookmark_outline,
-                size: 56,
-                color: AppColors.textTertiary,
-              ),
-              const SizedBox(height: 16),
-              Text(
-                context.l10n.signInToBuildYourList,
-                style: AppText.body,
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: 20),
-              SizedBox(
-                width: 180,
-                child: PrimaryButton(
-                  label: context.l10n.signIn,
-                  onPressed: () => Navigator.of(context).push(
-                    MaterialPageRoute(builder: (_) => const LoginScreen()),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      );
-    }
     return EmptyState(
       icon: Icons.bookmark_outline,
       message: myListEmptyMessage(context.l10n, sl<ContentModeCubit>().state),

@@ -110,6 +110,7 @@ class SourceCatalogueHomeContentState
   int _generation = 0;
   StremioManager? _stremioManager;
   late final Listenable _nativeSources = Listenable.merge([
+    if (sl.isRegistered<ProviderManager>()) sl<ProviderManager>(),
     if (sl.isRegistered<CloudStreamManager>()) sl<CloudStreamManager>(),
     if (sl.isRegistered<AniyomiManager>()) sl<AniyomiManager>(),
     if (sl.isRegistered<MihonManager>()) sl<MihonManager>(),
@@ -215,6 +216,7 @@ class SourceCatalogueHomeContentState
 
   /// Used by Home's existing pull-to-refresh gesture when source mode is active.
   Future<void> refresh() async {
+    await ensureAllSourcesLoaded();
     final changed = _updateSources();
     if (_sourceId == null) {
       if (changed) setState(() {});

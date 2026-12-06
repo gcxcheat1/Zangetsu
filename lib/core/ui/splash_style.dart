@@ -30,6 +30,7 @@ class SplashStyle {
   static const List<SplashStyleOption> options = [
     SplashStyleOption(id: 'bankai', label: 'Screen 1'),
     SplashStyleOption(id: 'wordmark', label: 'Screen 2'),
+    SplashStyleOption(id: 'gif', label: 'Screen 3'),
   ];
 
   /// Falls back to [defaultId] for anything unknown, so a build that drops an

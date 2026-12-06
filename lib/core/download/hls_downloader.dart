@@ -45,6 +45,8 @@ class HlsDownloader {
     required String outputPath,
     required String preferredQuality,
     required void Function(double progress) onProgress,
+    void Function(double progress, int bytesDownloaded, int estimatedTotal)?
+    onProgressBytes,
     required bool Function() canceled,
     int? connections,
     bool Function()? isThrottled,
@@ -78,6 +80,7 @@ class HlsDownloader {
     var nextIndex = 0;
     var nextWrite = 0;
     var done = 0;
+    var bytesWritten = 0;
     var failed = false;
     String? failReason;
     // Reuse a single long-lived isolate for AES-128 decryption instead of
@@ -126,10 +129,19 @@ class HlsDownloader {
         pending[i] = bytes;
         // Flush every now-contiguous segment (sync, no await → no interleave).
         while (pending.containsKey(nextWrite)) {
-          sink.add(pending.remove(nextWrite)!);
+          final chunk = pending.remove(nextWrite)!;
+          sink.add(chunk);
+          bytesWritten += chunk.length;
           nextWrite++;
           done++;
-          onProgress(done / total);
+          final progress = done / total;
+          onProgress(progress);
+          if (onProgressBytes != null) {
+            final estimatedTotal = done > 0
+                ? ((bytesWritten / done) * total).round()
+                : 0;
+            onProgressBytes(progress, bytesWritten, estimatedTotal);
+          }
         }
         if (isThrottled?.call() ?? false) {
           await Future<void>.delayed(const Duration(milliseconds: 25));

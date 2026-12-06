@@ -613,8 +613,10 @@ class _DownloadPoster extends StatelessWidget {
         ? active.first
         : (pending.isEmpty ? null : pending.first);
     final status = switch (current?.status) {
-      DownloadStatus.downloading => l10n.downloadProgressPercent(
-        (current!.progress * 100).round(),
+      DownloadStatus.downloading => _downloadingText(
+        l10n,
+        current!,
+        (current.progress * 100).round(),
       ),
       DownloadStatus.paused => l10n.downloadPausedProgress(
         (current!.progress * 100).round(),
@@ -891,6 +893,26 @@ class _DownloadedShowScreenState extends State<_DownloadedShowScreen> {
   }
 }
 
+String _downloadingText(
+  AppLocalizations l10n,
+  DownloadRecord r,
+  int pct,
+) {
+  final dl = r.bytesDownloaded > 0
+      ? r.bytesDownloaded
+      : (r.bytesTotal > 0 ? (r.progress * r.bytesTotal).round() : 0);
+  if (dl > 0 && r.bytesTotal > 0) {
+    return '$pct% · ${fmtDownloadSize(dl)} / ${fmtDownloadSize(r.bytesTotal)}';
+  }
+  if (dl > 0) {
+    return '$pct% · ${fmtDownloadSize(dl)}';
+  }
+  if (r.bytesTotal > 0) {
+    return l10n.downloadProgressPercentOfSize(pct, fmtDownloadSize(r.bytesTotal));
+  }
+  return l10n.downloadProgressPercent(pct);
+}
+
 /// Launches playback of a completed [DownloadRecord].
 /// Called by both [DownloadTile] (phone touch path) and [DownloadsScreenTv]
 /// (TV D-pad OK path) so the play logic lives in one place.
@@ -1066,13 +1088,7 @@ class DownloadTile extends StatelessWidget {
             ? fmtDownloadSize(record.bytesTotal)
             : l10n.downloaded,
       DownloadStatus.downloading =>
-        record.bytesTotal > 0
-            ? l10n.downloadProgressPercentOfSize(
-                    pct,
-                    fmtDownloadSize(record.bytesTotal),
-                  ) +
-                  _torrentSuffix(l10n)
-            : l10n.downloadProgressPercent(pct) + _torrentSuffix(l10n),
+        _downloadingText(l10n, record, pct) + _torrentSuffix(l10n),
       DownloadStatus.paused => l10n.downloadPausedProgress(pct),
       DownloadStatus.finalizing => l10n.downloadFinalizing,
       DownloadStatus.queued => l10n.downloadQueued,

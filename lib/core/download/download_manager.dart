@@ -245,7 +245,16 @@ class DownloadManager extends ChangeNotifier {
         final rec = _records[id];
         if (rec == null || rec.status == DownloadStatus.canceled) return;
         final p = (d?['progress'] as num?)?.toDouble() ?? rec.progress;
-        _putProgress(rec.copyWith(status: DownloadStatus.downloading, progress: p));
+        final bytesDl = (d?['bytesDownloaded'] as num?)?.toInt();
+        final bytesTot = (d?['bytesTotal'] as num?)?.toInt();
+        _putProgress(
+          rec.copyWith(
+            status: DownloadStatus.downloading,
+            progress: p,
+            bytesDownloaded: bytesDl != null && bytesDl > 0 ? bytesDl : null,
+            bytesTotal: bytesTot != null && bytesTot > 0 ? bytesTot : null,
+          ),
+        );
       });
       svc.on('done').listen((d) async {
         final id = d?['id'] as String?;
@@ -1665,6 +1674,9 @@ class DownloadManager extends ChangeNotifier {
           rec.copyWith(
             status: DownloadStatus.downloading,
             progress: update.progress,
+            bytesDownloaded: update.expectedFileSize > 0
+                ? (update.progress * update.expectedFileSize).round()
+                : null,
             bytesTotal: update.expectedFileSize > 0
                 ? update.expectedFileSize
                 : null,

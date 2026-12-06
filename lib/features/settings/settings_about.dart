@@ -102,14 +102,13 @@ class _ProfileCard extends StatelessWidget {
     return Column(
       children: [
         const SizedBox(height: 6),
-        // The animated mark is the brand's launch animation; using the same
-        // asset here keeps About and the splash in step. ClipOval keeps the
-        // GIF's square frame from showing against the page.
-        ClipOval(
+        // Default Akatsuki app logo mark.
+        ClipRRect(
+          borderRadius: BorderRadius.circular(28),
           child: Image.asset(
-            'assets/brand/genjutsu_splash.gif',
-            width: 148,
-            height: 148,
+            'assets/icon/app_icon.png',
+            width: 120,
+            height: 120,
             fit: BoxFit.cover,
             filterQuality: FilterQuality.medium,
             errorBuilder: (_, _, _) =>

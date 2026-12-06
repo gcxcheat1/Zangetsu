@@ -680,26 +680,26 @@ class _WatchAppState extends State<WatchApp> with WidgetsBindingObserver {
     _shellRoutePushed = true;
     if (sl.isRegistered<AppMode>() && !sl<AppMode>().isTv) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!mounted || !sl.isRegistered<ProviderRegistry>()) return;
-        final registry = sl<ProviderRegistry>();
+        if (!mounted || !sl.isRegistered<SourceRepository>()) return;
         final selected = sl<ActiveSourceCubit>().state;
         final repo = sl<SourceRepository>();
         final readyAtStart = repo.hasSource(selected);
         unawaited(() async {
           try {
-            await registry.loadAll(
-              preferredSourceId: selected,
-              perEntryTimeout: const Duration(seconds: 6),
-            );
+            await ensureAllSourcesLoaded();
           } catch (error, stack) {
             AppLogger.instance.logError(error, stack);
           }
           // Screens opened during the warm-up saw a short source list; give
-          // them the full one. Home only reloads if its source wasn't ready.
+          // them the full one and reload Home if it started empty/unloaded.
           if (!mounted) return;
           sl<ActiveSourceCubit>().reapplySaved(repo.hasSource);
-          if (!readyAtStart && repo.hasSource(sl<ActiveSourceCubit>().state)) {
-            sl<HomeCubit>().load();
+          final home = sl<HomeCubit>();
+          final homeEmpty =
+              home.state.sections == null || home.state.sections!.isEmpty;
+          if ((!readyAtStart && repo.hasSource(sl<ActiveSourceCubit>().state)) ||
+              homeEmpty) {
+            home.load();
           }
         }());
       });

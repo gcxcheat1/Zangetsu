@@ -228,8 +228,10 @@ Future<HomeCatalogueSelection?> showMetadataSwitchSheet(
   }
   if (picked is VideoProvider) {
     await prefs.setVideo(picked);
+    if (!ZModePrefs.enabled) await ZModePrefs.setEnabled(true);
   } else if (picked is AnimeProvider) {
     await prefs.setAnime(picked);
+    if (!ZModePrefs.enabled) await ZModePrefs.setEnabled(true);
   }
   return HomeCatalogueSelection.metadata;
 }

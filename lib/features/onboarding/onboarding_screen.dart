@@ -1,7 +1,10 @@
 import 'dart:async';
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../../core/ui/splash_style.dart';
+import 'genjutsu_splash.dart';
 import 'package:hive/hive.dart';
 
 import '../../core/app_mode.dart';
@@ -66,7 +69,7 @@ class _SplashScreenState extends State<SplashScreen>
 
   /// Read once, at the start of the animation — the picker writes the box, and
   /// re-reading mid-build would let a change take effect halfway through a run.
-  late final bool _bankai = SplashStyle.selectedId == 'bankai';
+  late final String _splashId = SplashStyle.selectedId;
 
   @override
   Widget build(BuildContext context) {
@@ -78,7 +81,23 @@ class _SplashScreenState extends State<SplashScreen>
           final enter = Curves.easeOutCubic.transform(
             _c.value.clamp(0.0, 1.0),
           );
-          final asset = _bankai
+          if (_splashId == 'gif') {
+            return Center(
+              child: LayoutBuilder(
+                builder: (context, box) => Opacity(
+                  opacity: _fade.value,
+                  child: Transform.scale(
+                    scale: 0.94 + 0.06 * enter,
+                    child: GenjutsuSplash(
+                      size: math.min(box.maxWidth * 0.62, 320),
+                    ),
+                  ),
+                ),
+              ),
+            );
+          }
+          final isFirst = _splashId == 'bankai';
+          final asset = isFirst
               ? 'assets/brand/splash_1.jpg'
               : 'assets/brand/splash_2.jpg';
           return Center(
@@ -88,9 +107,9 @@ class _SplashScreenState extends State<SplashScreen>
                 scale: 0.94 + 0.06 * enter,
                 child: Image.asset(
                   asset,
-                  fit: _bankai ? BoxFit.contain : BoxFit.cover,
-                  width: _bankai ? null : double.infinity,
-                  height: _bankai ? null : double.infinity,
+                  fit: isFirst ? BoxFit.contain : BoxFit.cover,
+                  width: isFirst ? null : double.infinity,
+                  height: isFirst ? null : double.infinity,
                 ),
               ),
             ),

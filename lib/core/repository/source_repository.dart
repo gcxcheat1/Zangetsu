@@ -584,13 +584,25 @@ class SourceRepository implements CatalogueRepository {
   /// loaded successfully). Returns false on timeout or failure — callers
   /// should skip the source.
   Future<bool> ensureSourceLoaded(String sourceId) async {
-    if (_isCloudStream(sourceId) ||
-        _isAniyomi(sourceId) ||
-        _isMihon(sourceId) ||
-        _isLnReader(sourceId) ||
+    if (_isCloudStream(sourceId)) {
+      if (_csManager.resolveCompatible(sourceId) != null) return true;
+      await ensureAllSourcesLoaded();
+      return _csManager.resolveCompatible(sourceId) != null;
+    }
+    if (_isAniyomi(sourceId)) {
+      if (_aniManager.get(sourceId) != null) return true;
+      await ensureAllSourcesLoaded();
+      return _aniManager.get(sourceId) != null;
+    }
+    if (_isMihon(sourceId)) {
+      if (_mihonManager.get(sourceId) != null) return true;
+      await ensureAllSourcesLoaded();
+      return _mihonManager.get(sourceId) != null;
+    }
+    if (_isLnReader(sourceId) ||
         _isMangayomi(sourceId) ||
         _isStremio(sourceId)) {
-      return true; // non-JS sources are always available
+      return true;
     }
     if (_manager.get(sourceId) != null) return true; // already loaded
     if (!sl.isRegistered<ProviderRegistry>()) return false;

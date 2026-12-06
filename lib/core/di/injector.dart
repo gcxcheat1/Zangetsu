@@ -821,7 +821,7 @@ Future<void> initDependencies({bool Function()? isOffline}) async {
   // Guarded Aniyomi boot step — reload any previously installed extensions.
   // This runs on a microtask so it never blocks or slows app startup. Any
   // failure is caught and logged; it must never propagate to the caller.
-  Future.microtask(() async {
+  _aniyomiBootFuture = Future.microtask(() async {
     try {
       if (!Hive.isBoxOpen(AniyomiExtensionService.installedBoxName)) {
         await openBoxSafely<dynamic>(AniyomiExtensionService.installedBoxName);
@@ -886,7 +886,7 @@ Future<void> initDependencies({bool Function()? isOffline}) async {
   //     so the check lives here, where it covers boot-reload, the source
   //     picker's listing, and every data call in one place: on iOS nothing is
   //     ever loaded, so no MihonProvider is ever constructed.
-  Future.microtask(() async {
+  _mihonBootFuture = Future.microtask(() async {
     if (!Platform.isAndroid) return; // Mihon extensions are Android-only (DEX)
     try {
       if (!Hive.isBoxOpen(MihonExtensionService.installedBoxName)) {
@@ -1166,7 +1166,7 @@ Future<void> initDependencies({bool Function()? isOffline}) async {
   // instant and a heavy/misbehaving plugin can't stall it. Scheduled here,
   // after ActiveSourceCubit + HomeCubit exist, so the restore below is safe.
   // Any failure is caught and logged; it must never propagate to the caller.
-  Future.microtask(() async {
+  _csBootFuture = Future.microtask(() async {
     try {
       await csManager.loadInstalled();
       // Honor a saved `cs:` active source that wasn't loaded yet at boot
@@ -1185,4 +1185,124 @@ Future<void> initDependencies({bool Function()? isOffline}) async {
       debugPrint('[cloudstream] deferred load failed (non-fatal): $e\n$st');
     }
   });
+
+  // Start loading JS providers right alongside native extensions so they are
+  // ready as soon as the shell mounts, instead of waiting until after splash.
+  if (!isTv) {
+    _jsBootFuture = Future.microtask(() async {
+      try {
+        final selected = sl<ActiveSourceCubit>().state;
+        await registry.loadAll(
+          preferredSourceId: selected,
+          perEntryTimeout: const Duration(seconds: 6),
+        );
+        if (sl.isRegistered<ActiveSourceCubit>() &&
+            sl.isRegistered<SourceRepository>()) {
+          final changed = sl<ActiveSourceCubit>().reapplySaved(
+            sl<SourceRepository>().hasSource,
+          );
+          if ((changed ||
+                  (sl.isRegistered<HomeCubit>() &&
+                      (sl<HomeCubit>().state.sections?.isEmpty ?? false))) &&
+              sl.isRegistered<HomeCubit>()) {
+            sl<HomeCubit>().load();
+          }
+        }
+      } catch (e, st) {
+        debugPrint('[ProviderRegistry] boot loadAll failed (non-fatal): $e\n$st');
+      }
+    });
+  }
+}
+
+Future<void>? _aniyomiBootFuture;
+Future<void>? _mihonBootFuture;
+Future<void>? _csBootFuture;
+Future<void>? _jsBootFuture;
+
+/// Ensures all installed sources (Aniyomi, Mihon, CloudStream, and JS providers)
+/// have finished loading, or reloads them when [force] is true. Safe to call
+/// from cold start, source lookups, or pull-to-refresh.
+Future<void> ensureAllSourcesLoaded({bool force = false}) async {
+  final pending = <Future<void>>[];
+  if (_aniyomiBootFuture != null) pending.add(_aniyomiBootFuture!);
+  if (_mihonBootFuture != null) pending.add(_mihonBootFuture!);
+  if (_csBootFuture != null) pending.add(_csBootFuture!);
+  if (_jsBootFuture != null) pending.add(_jsBootFuture!);
+  if (pending.isNotEmpty) {
+    await Future.wait(pending);
+  }
+
+  if (force ||
+      (sl.isRegistered<ProviderRegistry>() &&
+          sl.isRegistered<ProviderManager>() &&
+          sl.isRegistered<AppMode>() &&
+          !sl<AppMode>().isTv &&
+          sl<ProviderManager>().all.isEmpty &&
+          sl<ProviderRegistry>().getAllInstalled().any((e) => e.enabled))) {
+    if (Platform.isAndroid && sl.isRegistered<AniyomiManager>()) {
+      try {
+        final box = Hive.isBoxOpen(AniyomiExtensionService.installedBoxName)
+            ? Hive.box<dynamic>(AniyomiExtensionService.installedBoxName)
+            : null;
+        if (box != null && box.isNotEmpty) {
+          final support = await getWritableAppDirectory();
+          final service = AniyomiExtensionService();
+          await service.loadInstalled('${support.path}/aniyomi');
+          final sources = await service.listSources();
+          sl<AniyomiManager>().registerAll(
+            sources.map((s) => AniyomiProvider(info: s)).toList(),
+          );
+        }
+      } catch (e) {
+        debugPrint('[aniyomi] reload failed: $e');
+      }
+    }
+    if (Platform.isAndroid && sl.isRegistered<MihonManager>()) {
+      try {
+        final box = Hive.isBoxOpen(MihonExtensionService.installedBoxName)
+            ? Hive.box<dynamic>(MihonExtensionService.installedBoxName)
+            : null;
+        if (box != null && box.isNotEmpty) {
+          final support = await getWritableAppDirectory();
+          final service = MihonExtensionService();
+          await service.loadInstalled('${support.path}/mihon');
+          final sources = await service.listSources();
+          sl<MihonManager>().registerAll(
+            sources.map((s) => MihonProvider(info: s)).toList(),
+          );
+        }
+      } catch (e) {
+        debugPrint('[mihon] reload failed: $e');
+      }
+    }
+    if (sl.isRegistered<CloudStreamManager>()) {
+      try {
+        await sl<CloudStreamManager>().loadInstalled();
+      } catch (e) {
+        debugPrint('[cloudstream] reload failed: $e');
+      }
+    }
+    if (sl.isRegistered<ProviderRegistry>() &&
+        sl.isRegistered<AppMode>() &&
+        !sl<AppMode>().isTv) {
+      try {
+        final selected = sl.isRegistered<ActiveSourceCubit>()
+            ? sl<ActiveSourceCubit>().state
+            : null;
+        await sl<ProviderRegistry>().loadAll(
+          preferredSourceId: selected,
+          perEntryTimeout: const Duration(seconds: 6),
+          force: force,
+        );
+      } catch (e) {
+        debugPrint('[ProviderRegistry] reloadAll failed: $e');
+      }
+    }
+  }
+
+  if (sl.isRegistered<ActiveSourceCubit>() &&
+      sl.isRegistered<SourceRepository>()) {
+    sl<ActiveSourceCubit>().reapplySaved(sl<SourceRepository>().hasSource);
+  }
 }

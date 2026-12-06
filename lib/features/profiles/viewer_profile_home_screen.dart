@@ -188,8 +188,12 @@ class ViewerProfileHomeScreen extends StatelessWidget {
                         Divider(height: 1, color: AppColors.hairline),
                         const SizedBox(height: 22),
                         _featureGrid(context),
-                        if (watchingItems.isNotEmpty) ...[
+                        if (saved.isNotEmpty) ...[
                           const SizedBox(height: 28),
+                          _statusShelf(context, 'My List', saved),
+                        ],
+                        if (watchingItems.isNotEmpty) ...[
+                          const SizedBox(height: 24),
                           _statusShelf(context, 'In progress', watchingItems),
                         ],
                         if (completedItems.isNotEmpty) ...[

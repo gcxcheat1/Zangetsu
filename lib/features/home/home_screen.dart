@@ -50,6 +50,7 @@ import '../../core/zmode/zmode_prefs.dart';
 import '../../l10n/l10n.dart';
 import '../../core/announce/announcement.dart';
 import '../announce/announcement_sheet.dart';
+import '../onboarding/community_follow_gate.dart';
 import '../downloads/downloads_screen.dart';
 import '../notify/subscriptions_screen.dart';
 import '../reader/manga_reader_screen.dart';
@@ -238,6 +239,7 @@ class _HomeViewState extends State<_HomeView> {
     _updateChecked = true;
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       if (!mounted) return;
+      await maybeShowCommunityFollowGate(context);
       if (mounted) await maybeShowAnnouncement(context);
     });
     _checkSourceUpdates();
@@ -346,6 +348,16 @@ class _HomeViewState extends State<_HomeView> {
       HomeCatalogueSelection.source => HomeCatalogueKind.source,
       HomeCatalogueSelection.stremio => HomeCatalogueKind.stremio,
     };
+    if (kind == HomeCatalogueKind.metadata) {
+      if (!ZModePrefs.enabled) await ZModePrefs.setEnabled(true);
+      if (kind != HomeCataloguePrefs.catalogueKind) {
+        await HomeCataloguePrefs.setCatalogue(mode, kind);
+      }
+      if (mounted) {
+        unawaited(context.read<HomeCubit>().load(reset: true));
+      }
+      return;
+    }
     if (kind == HomeCataloguePrefs.catalogueKind) return;
     await HomeCataloguePrefs.setCatalogue(mode, kind);
   }
@@ -1527,18 +1539,17 @@ class _HomeViewState extends State<_HomeView> {
               PosterTintLayer(notifier: _heroTint),
             RefreshIndicator(
               color: AppColors.accent,
-              onRefresh: () {
-                // Pull-to-refresh is the user saying "try again", so it also
-                // re-tests a session the startup check only assumed was dead
-                // (the "Reconnect to sync" banner). force: it must not sit out
-                // the cool-off when someone deliberately pulled.
+              onRefresh: () async {
                 if (sl.isRegistered<AuthCubit>()) {
                   unawaited(sl<AuthCubit>().revalidateIfFlagged(force: true));
                 }
+                await ensureAllSourcesLoaded();
+                if (!mounted) return;
                 if (_sourceCatalogueSelected) {
-                  return _sourceCatalogueController.refresh();
+                  await _sourceCatalogueController.refresh();
+                  return;
                 }
-                return context.read<HomeCubit>().load();
+                await context.read<HomeCubit>().load();
               },
               child: BlocBuilder<HomeCubit, HomeState>(
                 builder: (context, state) {
@@ -1702,8 +1713,14 @@ class _HomeViewState extends State<_HomeView> {
                             isMetadataProvider:
                                 _repo.sourceId == ZmodeIds.sourceId,
                             rateLimitedSeconds: state.rateLimitedSeconds,
-                            onRetry: () =>
-                                context.read<HomeCubit>().load(reset: true),
+                            onRetry: () async {
+                              await ensureAllSourcesLoaded(force: true);
+                              if (context.mounted) {
+                                await context.read<HomeCubit>().load(
+                                  reset: true,
+                                );
+                              }
+                            },
                             // No-source guide points at the Providers hub (all
                             // ecosystems); the source-returned-nothing case
                             // (_SourceUnavailable) keeps its retry.

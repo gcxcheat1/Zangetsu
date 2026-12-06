@@ -90,9 +90,10 @@ void downloadServiceOnStart(ServiceInstance service) async {
   final canceled = <String>{};
   final queuedIds = <String>{};
   final runningIds = <String>{};
+  final activeNotifs = <String, ({String show, String label, String detail})>{};
   final journalFuture = DownloadService.jobJournal();
   // How many episodes download at once (from the user's setting; last job wins).
-  var parallelLimit = 3;
+  var parallelLimit = 4;
   // Live worker count — [pump] tops it back up to [parallelLimit] as jobs arrive.
   var running = 0;
   // Throttles background download CPU/network/IPC while watching a movie.
@@ -112,6 +113,30 @@ void downloadServiceOnStart(ServiceInstance service) async {
       await service.setForegroundNotificationInfo(title: title, content: content);
     }
   }
+
+  Future<void> refreshActiveNotif({bool force = false}) async {
+    if (activeNotifs.isEmpty) return;
+    if (activeNotifs.length == 1) {
+      final only = activeNotifs.values.first;
+      await setNotif(
+        'Downloading ${only.show}',
+        '${only.label} · ${only.detail}',
+        force: force,
+      );
+    } else {
+      final names = activeNotifs.values
+          .map((e) => '${e.show} ${e.label} (${e.detail})')
+          .take(3)
+          .join(' • ');
+      await setNotif(
+        'Downloading ${activeNotifs.length} episodes',
+        names,
+        force: force,
+      );
+    }
+  }
+
+  String fmtMb(int bytes) => '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB';
 
   // Download ONE HLS job end-to-end. Fully self-contained (its own output
   // sink + local state in [HlsDownloader]), so multiple runJob() calls are
@@ -140,12 +165,20 @@ void downloadServiceOnStart(ServiceInstance service) async {
       final sharedSubDir = job['sharedSubDir'] as String? ?? DownloadService.sharedDir;
       final connections = job['connections'] as int?;
 
-      await setNotif('Downloading $showTitle', '$label · 0%', force: true);
-      service.invoke('progress', {'id': id, 'progress': 0.0});
+      activeNotifs[id] = (show: showTitle, label: label, detail: '0%');
+      await refreshActiveNotif(force: true);
+      service.invoke('progress', {
+        'id': id,
+        'progress': 0.0,
+        'bytesDownloaded': 0,
+        'bytesTotal': 0,
+      });
 
       var lastPct = -1;
       var lastInvokeMs = 0;
       var lastInvokePct = -1;
+      var latestBytes = 0;
+      var latestTotal = 0;
       final failReason = await hls.download(
         url: url,
         headers: headers,
@@ -157,7 +190,10 @@ void downloadServiceOnStart(ServiceInstance service) async {
             playbackActive &&
             activePlaybackJobId != null &&
             activePlaybackJobId != id,
-        onProgress: (p) {
+        onProgress: (_) {},
+        onProgressBytes: (p, bytesDl, estTotal) {
+          latestBytes = bytesDl;
+          latestTotal = estTotal;
           final now = DateTime.now().millisecondsSinceEpoch;
           final pct = (p * 100).floor();
           final ipcGap = playbackActive ? 1000 : 500;
@@ -166,11 +202,20 @@ void downloadServiceOnStart(ServiceInstance service) async {
                   (pct != lastInvokePct || now - lastInvokeMs >= 1500))) {
             lastInvokeMs = now;
             lastInvokePct = pct;
-            service.invoke('progress', {'id': id, 'progress': p});
+            service.invoke('progress', {
+              'id': id,
+              'progress': p,
+              'bytesDownloaded': latestBytes,
+              'bytesTotal': latestTotal,
+            });
           }
           if (pct != lastPct) {
             lastPct = pct;
-            setNotif('Downloading $showTitle', '$label · $pct%');
+            final detail = latestBytes > 0
+                ? '$pct% · ${fmtMb(latestBytes)}'
+                : '$pct%';
+            activeNotifs[id] = (show: showTitle, label: label, detail: detail);
+            unawaited(refreshActiveNotif());
           }
         },
         canceled: () => canceled.contains(id),
@@ -229,8 +274,12 @@ void downloadServiceOnStart(ServiceInstance service) async {
       }
     } finally {
       runningIds.remove(id);
+      activeNotifs.remove(id);
       if (activePlaybackJobId == id) {
         activePlaybackJobId = runningIds.isEmpty ? null : runningIds.first;
+      }
+      if (activeNotifs.isNotEmpty) {
+        await refreshActiveNotif(force: true);
       }
     }
   }

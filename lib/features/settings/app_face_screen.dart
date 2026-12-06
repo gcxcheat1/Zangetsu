@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../onboarding/genjutsu_splash.dart';
 import '../../core/app_icon/app_icon_service.dart';
 import '../../core/app_mode.dart';
 import '../../core/di/injector.dart';
@@ -310,19 +311,26 @@ class _SplashCardState extends State<_SplashCard>
               clipBehavior: Clip.antiAlias,
               child: AnimatedBuilder(
                 animation: _c,
-                builder: (context, _) => Center(
-                  child: Opacity(
-                    opacity: _t.clamp(0.0, 1.0),
-                    child: Image.asset(
-                      widget.option.id == 'bankai'
-                          ? 'assets/brand/splash_1.jpg'
-                          : 'assets/brand/splash_2.jpg',
-                      width: 84,
-                      height: 84,
-                      fit: BoxFit.cover,
-                    ),
-                  ),
-                ),
+                builder: (context, _) => widget.option.id == 'gif'
+                    ? Center(
+                        child: Opacity(
+                          opacity: _t.clamp(0.0, 1.0),
+                          child: const GenjutsuSplash(size: 72),
+                        ),
+                      )
+                    : Center(
+                        child: Opacity(
+                          opacity: _t.clamp(0.0, 1.0),
+                          child: Image.asset(
+                            widget.option.id == 'bankai'
+                                ? 'assets/brand/splash_1.jpg'
+                                : 'assets/brand/splash_2.jpg',
+                            width: 84,
+                            height: 84,
+                            fit: BoxFit.cover,
+                          ),
+                        ),
+                      ),
               ),
             ),
             const SizedBox(height: 8),

@@ -91,6 +91,7 @@ class DownloadRecord {
     required this.quality,
     this.status = DownloadStatus.queued,
     this.progress = 0,
+    this.bytesDownloaded = 0,
     this.bytesTotal = 0,
     this.filePath,
     this.supersededPath,
@@ -123,6 +124,7 @@ class DownloadRecord {
   final String quality; // requested quality label (e.g. '1080p' / 'best')
   final DownloadStatus status;
   final double progress; // 0..1
+  final int bytesDownloaded; // downloaded bytes so far (0 when unknown)
   final int bytesTotal; // expected file size in bytes (0 when unknown)
   final String? filePath; // final shared-storage path once complete
 
@@ -147,6 +149,7 @@ class DownloadRecord {
   DownloadRecord copyWith({
     DownloadStatus? status,
     double? progress,
+    int? bytesDownloaded,
     int? bytesTotal,
     String? Function()? filePath,
     String? Function()? supersededPath,
@@ -171,6 +174,7 @@ class DownloadRecord {
     quality: quality,
     status: status ?? this.status,
     progress: progress ?? this.progress,
+    bytesDownloaded: bytesDownloaded ?? this.bytesDownloaded,
     bytesTotal: bytesTotal ?? this.bytesTotal,
     filePath: filePath != null ? filePath() : this.filePath,
     supersededPath: supersededPath != null
@@ -201,6 +205,7 @@ class DownloadRecord {
     'quality': quality,
     'status': status.name,
     'progress': progress,
+    'bytesDownloaded': bytesDownloaded,
     'bytesTotal': bytesTotal,
     'filePath': filePath,
     'supersededPath': supersededPath,
@@ -233,6 +238,7 @@ class DownloadRecord {
       quality: m['quality'] as String? ?? 'best',
       status: _statusFromName(m['status'] as String?),
       progress: (m['progress'] as num?)?.toDouble() ?? 0,
+      bytesDownloaded: (m['bytesDownloaded'] as num?)?.toInt() ?? 0,
       bytesTotal: (m['bytesTotal'] as num?)?.toInt() ?? 0,
       filePath: m['filePath'] as String?,
       supersededPath: m['supersededPath'] as String?,
