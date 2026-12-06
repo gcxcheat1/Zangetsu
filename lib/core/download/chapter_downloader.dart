@@ -12,6 +12,7 @@ import '../models/page_content.dart';
 import '../repository/source_repository.dart';
 import 'chapter_download.dart';
 import 'chapter_download_store.dart';
+import 'download_manager.dart';
 import 'download_prefs.dart';
 
 /// Fetches manga pages / novel text for offline reading.
@@ -50,9 +51,15 @@ class ChapterDownloader extends ChangeNotifier {
   /// time whatever "Parallel downloads" says: several chapters at once
   /// multiplies the per-host request rate and is what gets a source to start
   /// answering 403.
-  int get _pageConcurrency => sl.isRegistered<DownloadPrefs>()
-      ? sl<DownloadPrefs>().connectionsPerDownload
-      : 4;
+  int get _pageConcurrency {
+    if (sl.isRegistered<DownloadManager>() &&
+        sl<DownloadManager>().isPlaybackActive) {
+      return 1;
+    }
+    return sl.isRegistered<DownloadPrefs>()
+        ? sl<DownloadPrefs>().connectionsPerDownload
+        : 4;
+  }
 
   /// Chapters download one after another. Racing several would multiply the
   /// per-host request rate by the queue length and get us 429'd.

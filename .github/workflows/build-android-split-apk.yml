@@ -1,0 +1,56 @@
+name: Build Android Split APKs (ARMv7 & ARM64)
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+      - master
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: "3.44.7"
+          channel: stable
+          cache: true
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Run download tests
+        run: flutter test test/core/download/ test/download/
+
+      - name: Build ARMv7 and ARM64 split APKs
+        env:
+          ZANGETSU_NO_DISCORD: "1"
+        run: >
+          flutter build apk --release
+          --split-per-abi
+          --target-platform android-arm,android-arm64
+
+      - name: Upload ARMv7 APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: zangetsu-armeabi-v7a-release
+          path: build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk
+          retention-days: 30
+
+      - name: Upload ARM64-v8a APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: zangetsu-arm64-v8a-release
+          path: build/app/outputs/flutter-apk/app-arm64-v8a-release.apk
+          retention-days: 30

@@ -693,6 +693,9 @@ class MainActivity : AppCompatActivity(), FlutterEngineConfigurator {
                             result.error("BAD_ARGS", "input/output required", null)
                         } else {
                             Thread {
+                                android.os.Process.setThreadPriority(
+                                    android.os.Process.THREAD_PRIORITY_BACKGROUND,
+                                )
                                 val ok = com.spyou.watch_app.download.TsRemuxer.remux(input, output)
                                 runOnUiThread { result.success(ok) }
                             }.start()

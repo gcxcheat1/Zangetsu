@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/theme/theme_controller.dart';
 import '../../core/di/injector.dart';
+import '../../core/download/download_manager.dart';
 import '../../core/metadata/title_logo_service.dart';
 import '../../l10n/l10n.dart';
 import '../../core/models/episode.dart';
@@ -202,6 +203,10 @@ Future<void> launchTvPlayback({
     );
   }
 
+  final tvPlaybackToken = 'tv_${identityHashCode(episodes)}_$sourceHop';
+  if (sl.isRegistered<DownloadManager>()) {
+    sl<DownloadManager>().setPlaybackActive(true, source: tvPlaybackToken);
+  }
   try {
     if (kind == TvPlayerKind.avPlayerSystem) {
       TvAvNativePlayer.lastFailure = null;
@@ -434,6 +439,9 @@ Future<void> launchTvPlayback({
       );
     }
   } finally {
+    if (sl.isRegistered<DownloadManager>()) {
+      sl<DownloadManager>().setPlaybackActive(false, source: tvPlaybackToken);
+    }
     dismissLoading?.call();
   }
 }

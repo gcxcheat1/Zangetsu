@@ -61,6 +61,8 @@ class TorrentDownloadService {
   Future<void> pause(String id) => _method.invokeMethod('pause', {'id': id});
   Future<void> resume(String id) => _method.invokeMethod('resume', {'id': id});
   Future<void> cancel(String id) => _method.invokeMethod('cancel', {'id': id});
+  Future<void> setPlaybackActive(bool active) =>
+      _method.invokeMethod('setPlaybackActive', {'active': active});
 
   Stream<TorrentDownloadProgress> events() => _events
       .receiveBroadcastStream()

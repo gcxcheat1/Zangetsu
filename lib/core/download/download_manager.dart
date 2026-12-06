@@ -112,7 +112,13 @@ class DownloadManager extends ChangeNotifier {
   // Remaining fallback mirrors per record (CloudStream-style try-next): when a
   // download fails or saves a web page, we advance to the next candidate.
   final Map<String, List<VideoSource>> _candidates = {};
+  final Set<String> _playbackSources = {};
+  final Map<String, int> _lastProgressBoxWriteMs = {};
+  int _lastProgressNotifyMs = 0;
+  bool _deferredNotifyWhilePlaying = false;
   StreamSubscription<TaskUpdate>? _sub;
+
+  bool get isPlaybackActive => _playbackSources.isNotEmpty;
 
   /// Wire notifications + the update streams. Call once at app start.
   void setup() {
@@ -184,7 +190,7 @@ class DownloadManager extends ChangeNotifier {
   /// ones spawning (running downloads are never interrupted).
   void setParallel(int n) {
     final v = n.clamp(DownloadPrefs.parallelMin, DownloadPrefs.parallelMax);
-    _mp4Queue.maxConcurrent = v;
+    _mp4Queue.maxConcurrent = isPlaybackActive ? 1 : v;
     // The queue only re-checks on add/finish, not when maxConcurrent changes —
     // so nudge it, otherwise raising the limit wouldn't start queued downloads
     // until the current one ended.
@@ -193,6 +199,35 @@ class DownloadManager extends ChangeNotifier {
       try {
         DownloadService.instance.invoke('setParallel', {'n': v});
       } catch (_) {}
+    }
+  }
+
+  /// Throttle active downloads while a video player is open so network, CPU,
+  /// disk I/O, and UI updates yield to playback. Safe across overlapping
+  /// player transitions via [source] tokens.
+  void setPlaybackActive(bool active, {String source = 'default'}) {
+    final wasActive = _playbackSources.isNotEmpty;
+    if (active) {
+      _playbackSources.add(source);
+    } else {
+      _playbackSources.remove(source);
+    }
+    final nowActive = _playbackSources.isNotEmpty;
+    if (wasActive == nowActive) return;
+
+    _mp4Queue.maxConcurrent = nowActive ? 1 : _downloadPrefs.parallelDownloads;
+    if (!nowActive) _mp4Queue.advanceQueue();
+    if (!isAppleTv) {
+      try {
+        DownloadService.instance.invoke('setPlaybackActive', {
+          'active': nowActive,
+        });
+      } catch (_) {}
+      unawaited(_torrentSvc.setPlaybackActive(nowActive).catchError((_) {}));
+    }
+    if (!nowActive && _deferredNotifyWhilePlaying) {
+      _deferredNotifyWhilePlaying = false;
+      notifyListeners();
     }
   }
 
@@ -210,8 +245,7 @@ class DownloadManager extends ChangeNotifier {
         final rec = _records[id];
         if (rec == null || rec.status == DownloadStatus.canceled) return;
         final p = (d?['progress'] as num?)?.toDouble() ?? rec.progress;
-        _put(rec.copyWith(status: DownloadStatus.downloading, progress: p));
-        notifyListeners();
+        _putProgress(rec.copyWith(status: DownloadStatus.downloading, progress: p));
       });
       svc.on('done').listen((d) async {
         final id = d?['id'] as String?;
@@ -271,6 +305,7 @@ class DownloadManager extends ChangeNotifier {
         case 'done':
           _candidates.remove(p.id);
           await _markDone(rec, p.filePath);
+          notifyListeners();
         case 'failed':
           _put(
             rec.copyWith(
@@ -278,17 +313,18 @@ class DownloadManager extends ChangeNotifier {
               error: () => p.error ?? 'Torrent download failed',
             ),
           );
+          notifyListeners();
         case 'paused':
           _put(rec.copyWith(status: DownloadStatus.paused));
+          notifyListeners();
         default: // queued | downloading | copying — keep it "downloading"
-          _put(
+          _putProgress(
             rec.copyWith(
               status: DownloadStatus.downloading,
               progress: p.progress,
             ),
           );
       }
-      notifyListeners();
     });
   }
 
@@ -378,6 +414,9 @@ class DownloadManager extends ChangeNotifier {
         service.invoke('sync');
       } else {
         await service.startService();
+      }
+      if (isPlaybackActive) {
+        service.invoke('setPlaybackActive', {'active': true});
       }
     } catch (e) {
       AppLogger.instance.log(
@@ -830,6 +869,7 @@ class DownloadManager extends ChangeNotifier {
         // How many episodes run at once + segment connections per download.
         'parallel': _downloadPrefs.parallelDownloads,
         'connections': _downloadPrefs.connectionsPerDownload,
+        'playbackActive': isPlaybackActive,
       };
       journal = await DownloadService.jobJournal();
       await journal.save(job);
@@ -1461,6 +1501,7 @@ class DownloadManager extends ChangeNotifier {
       await _deleteMediaFile(rec.supersededPath);
     }
     _records.remove(rec.id);
+    _lastProgressBoxWriteMs.remove(rec.id);
     await _box.delete(rec.id);
     notifyListeners();
   }
@@ -1611,7 +1652,7 @@ class DownloadManager extends ChangeNotifier {
 
     if (update is TaskProgressUpdate) {
       if (update.progress >= 0) {
-        _put(
+        _putProgress(
           rec.copyWith(
             status: DownloadStatus.downloading,
             progress: update.progress,
@@ -1620,7 +1661,6 @@ class DownloadManager extends ChangeNotifier {
                 : null,
           ),
         );
-        notifyListeners();
       }
       return;
     }
@@ -1852,7 +1892,38 @@ class DownloadManager extends ChangeNotifier {
 
   void _put(DownloadRecord rec) {
     _records[rec.id] = rec;
+    _lastProgressBoxWriteMs.remove(rec.id);
     _box.put(rec.id, rec.toMap());
+  }
+
+  /// High-frequency progress update: updates memory immediately, throttles
+  /// Hive serialization to ~1 write per 2s per download, and throttles UI
+  /// notifications so active downloads don't cause frame drops during playback.
+  void _putProgress(DownloadRecord rec) {
+    final prev = _records[rec.id];
+    _records[rec.id] = rec;
+    if (prev?.status != rec.status) {
+      _lastProgressBoxWriteMs[rec.id] = DateTime.now().millisecondsSinceEpoch;
+      _box.put(rec.id, rec.toMap());
+      _deferredNotifyWhilePlaying = false;
+      notifyListeners();
+      return;
+    }
+    final now = DateTime.now().millisecondsSinceEpoch;
+    final lastWrite = _lastProgressBoxWriteMs[rec.id] ?? 0;
+    if (now - lastWrite >= 2000) {
+      _lastProgressBoxWriteMs[rec.id] = now;
+      _box.put(rec.id, rec.toMap());
+    }
+    final delta = (rec.progress - (prev?.progress ?? -1)).abs();
+    final notifyGap = isPlaybackActive ? 1200 : 450;
+    if (delta >= 0.005 && now - _lastProgressNotifyMs >= notifyGap) {
+      _lastProgressNotifyMs = now;
+      _deferredNotifyWhilePlaying = false;
+      notifyListeners();
+    } else if (isPlaybackActive) {
+      _deferredNotifyWhilePlaying = true;
+    }
   }
 
   /// Deterministic record id. Includes the SHOW id because providers like

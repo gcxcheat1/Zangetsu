@@ -872,10 +872,20 @@ class PhoneNativePlayer {
       _closed = null;
       return false;
     }
+    final playbackToken = 'phone_$_sessionId';
+    if (sl.isRegistered<DownloadManager>()) {
+      sl<DownloadManager>().setPlaybackActive(true, source: playbackToken);
+    }
     // Entries without a snapshot (anything but Details) enrich once, lazily:
     // the show page is already up, and a changed show or a local file skips.
     unawaited(_pushShowDescription(_sessionId));
-    await _closed!.future;
+    try {
+      await _closed!.future;
+    } finally {
+      if (sl.isRegistered<DownloadManager>()) {
+        sl<DownloadManager>().setPlaybackActive(false, source: playbackToken);
+      }
+    }
     return true;
   }
 

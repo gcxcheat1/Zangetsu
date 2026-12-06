@@ -14,6 +14,7 @@ import 'package:path_provider/path_provider.dart';
 
 import '../../core/app_mode.dart';
 import '../../core/di/injector.dart';
+import '../../core/download/download_manager.dart';
 import '../../core/discord/discord_presence.dart';
 import '../../core/discord/discord_rpc.dart';
 import '../../core/share/share_link.dart';
@@ -2217,6 +2218,9 @@ class PlayerCubit extends Cubit<PlayerState> {
     VideoSource? sourceOverride,
   }) async {
     if (_isRoomViewer && !fromRoom) return;
+    if (sl.isRegistered<DownloadManager>()) {
+      sl<DownloadManager>().setPlaybackActive(true, source: 'mpv_$hashCode');
+    }
     _simklOpening = true;
     _simklPlayback?.stop();
     _simklPlayback = null;
@@ -4291,6 +4295,9 @@ class PlayerCubit extends Cubit<PlayerState> {
 
   @override
   Future<void> close() {
+    if (sl.isRegistered<DownloadManager>()) {
+      sl<DownloadManager>().setPlaybackActive(false, source: 'mpv_$hashCode');
+    }
     _simklPlayback?.stop();
     // Leaving supersedes anything still in flight. Every delayed continuation
     // in here bails when _gen moves on, so bumping it once is what stops one

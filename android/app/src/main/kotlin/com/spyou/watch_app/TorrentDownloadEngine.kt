@@ -44,10 +44,13 @@ class TorrentDownloadEngine(
     private val handles = Collections.synchronizedMap(HashMap<String, TorrentHandle>())
     private val saveTree = Collections.synchronizedMap(HashMap<String, String?>())
     private val done = Collections.synchronizedSet(HashSet<String>())
+    private val manuallyPaused = Collections.synchronizedSet(HashSet<String>())
+    private val playbackPaused = Collections.synchronizedSet(HashSet<String>())
     // Torrents accepted while >= MAX_ACTIVE are running.
     private data class Pending(val id: String, val uri: String, val saveTreeUri: String?)
     private val pending = Collections.synchronizedList(ArrayList<Pending>())
     @Volatile private var poller: Thread? = null
+    @Volatile private var playbackActive = false
 
     init {
         method.setMethodCallHandler { call, result ->
@@ -69,6 +72,10 @@ class TorrentDownloadEngine(
                 "pause" -> { call.argument<String>("id")?.let(::pause); result.success(null) }
                 "resume" -> { call.argument<String>("id")?.let(::resume); result.success(null) }
                 "cancel" -> { call.argument<String>("id")?.let(::cancel); result.success(null) }
+                "setPlaybackActive" -> {
+                    setPlaybackActive(call.argument<Boolean>("active") ?: false)
+                    result.success(null)
+                }
                 else -> result.notImplemented()
             }
         }
@@ -114,12 +121,48 @@ class TorrentDownloadEngine(
     private fun enqueue(id: String, uri: String, treeUri: String?, allowMobile: Boolean) {
         saveTree[id] = treeUri
         persist(id, uri, treeUri, allowMobile)
-        if (handles.size >= MAX_ACTIVE) {
+        val activeLimit = if (playbackActive) 1 else MAX_ACTIVE
+        if (handles.size >= activeLimit) {
             pending.add(Pending(id, uri, treeUri))
             emit(id, "queued")
             return
         }
         startDownload(id, uri)
+    }
+
+    @Synchronized
+    private fun setPlaybackActive(active: Boolean) {
+        if (playbackActive == active) return
+        playbackActive = active
+        if (active) {
+            var keptOne = false
+            val snapshot = synchronized(handles) { HashMap(handles) }
+            for ((id, h) in snapshot) {
+                if (!h.isValid || done.contains(id)) continue
+                if (!keptOne) {
+                    keptOne = true
+                    continue
+                }
+                try {
+                    if (!manuallyPaused.contains(id)) {
+                        h.pause()
+                        playbackPaused.add(id)
+                    }
+                } catch (_: Throwable) {}
+            }
+        } else {
+            val toResume = synchronized(playbackPaused) {
+                val copy = playbackPaused.toList()
+                playbackPaused.clear()
+                copy
+            }
+            for (id in toResume) {
+                try {
+                    handles[id]?.takeIf { it.isValid }?.resume()
+                } catch (_: Throwable) {}
+            }
+            startNext()
+        }
     }
 
     private fun ensureService() {
@@ -142,6 +185,9 @@ class TorrentDownloadEngine(
         emit(id, "downloading")
         ensureService()
         Thread {
+            android.os.Process.setThreadPriority(
+                android.os.Process.THREAD_PRIORITY_BACKGROUND,
+            )
             try {
                 val s = ensureSession()
                 val saveDir = File(context.filesDir, "torrent_downloads/$id").apply { mkdirs() }
@@ -184,29 +230,40 @@ class TorrentDownloadEngine(
         }.also { it.isDaemon = true }.start()
     }
 
-    /** One shared 1s poller: emits progress for active handles, detects completion. */
+    /** One shared poller: emits progress for active handles, detects completion. */
     private fun startPoller() {
         if (poller != null) return
         poller = Thread {
+            android.os.Process.setThreadPriority(
+                android.os.Process.THREAD_PRIORITY_BACKGROUND,
+            )
+            val lastEmittedProgress = HashMap<String, Double>()
             while (session != null) {
                 try {
                     val snapshot = synchronized(handles) { HashMap(handles) }
                     for ((id, h) in snapshot) {
                         if (!h.isValid || done.contains(id)) continue
+                        if (manuallyPaused.contains(id) || playbackPaused.contains(id)) continue
                         val st = h.status()
                         if (st.isFinished || st.isSeeding) {
                             done.add(id)
+                            lastEmittedProgress.remove(id)
                             onComplete(id, h)
                         } else {
-                            emit(
-                                id, "downloading",
-                                progress = st.progress().toDouble(),
-                                peers = st.numPeers(),
-                                downSpeed = st.downloadRate().toLong(),
-                            )
+                            val progress = st.progress().toDouble()
+                            val prev = lastEmittedProgress[id]
+                            if (prev == null || kotlin.math.abs(progress - prev) >= 0.005) {
+                                lastEmittedProgress[id] = progress
+                                emit(
+                                    id, "downloading",
+                                    progress = progress,
+                                    peers = st.numPeers(),
+                                    downSpeed = st.downloadRate().toLong(),
+                                )
+                            }
                         }
                     }
-                    Thread.sleep(1_000)
+                    Thread.sleep(if (playbackActive) 2_500L else 1_000L)
                 } catch (_: Throwable) { /* keep polling */ }
             }
         }.also { it.isDaemon = true; it.start() }
@@ -275,11 +332,15 @@ class TorrentDownloadEngine(
     }
 
     private fun pause(id: String) {
+        manuallyPaused.add(id)
+        playbackPaused.remove(id)
         try { handles[id]?.pause() } catch (_: Throwable) {}
         emit(id, "paused")
     }
 
     private fun resume(id: String) {
+        manuallyPaused.remove(id)
+        playbackPaused.remove(id)
         val h = handles[id]
         if (h != null) {
             try { h.resume() } catch (_: Throwable) {}
@@ -302,6 +363,8 @@ class TorrentDownloadEngine(
 
     private fun cleanup(id: String) {
         done.remove(id)
+        manuallyPaused.remove(id)
+        playbackPaused.remove(id)
         saveTree.remove(id)
         unpersist(id)
         try { File(context.filesDir, "torrent_downloads/$id").deleteRecursively() } catch (_: Throwable) {}
@@ -309,7 +372,8 @@ class TorrentDownloadEngine(
 
     @Synchronized
     private fun startNext() {
-        if (handles.size >= MAX_ACTIVE) return
+        val activeLimit = if (playbackActive) 1 else MAX_ACTIVE
+        if (handles.size >= activeLimit) return
         val next = synchronized(pending) {
             if (pending.isEmpty()) null else pending.removeAt(0)
         }
@@ -352,6 +416,9 @@ class TorrentDownloadEngine(
 
     private fun resumePersisted() {
         Thread {
+            android.os.Process.setThreadPriority(
+                android.os.Process.THREAD_PRIORITY_BACKGROUND,
+            )
             try {
                 val p = prefs()
                 val ids = (p.getStringSet("ids", emptySet()) ?: emptySet()).toList()

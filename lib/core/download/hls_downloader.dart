@@ -1,4 +1,6 @@
+import 'dart:async';
 import 'dart:io';
+import 'dart:isolate';
 
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
@@ -45,6 +47,8 @@ class HlsDownloader {
     required void Function(double progress) onProgress,
     required bool Function() canceled,
     int? connections,
+    bool Function()? isThrottled,
+    bool Function()? isPaused,
   }) async {
     // Segment-fetch parallelism for THIS download (clamped); defaults to 4.
     final concurrency = (connections ?? _concurrency).clamp(1, _concurrency * 4);
@@ -76,10 +80,24 @@ class HlsDownloader {
     var done = 0;
     var failed = false;
     String? failReason;
+    // Reuse a single long-lived isolate for AES-128 decryption instead of
+    // spawning a fresh isolate via compute() for every single segment.
+    _DecryptWorker? decryptWorker;
+    if (key != null) {
+      decryptWorker = await _DecryptWorker.spawn();
+    }
 
-    Future<void> worker() async {
+    Future<void> worker(int workerIndex) async {
       while (true) {
         if (failed || canceled()) return;
+        // Yield when another job has priority or playback is active (keep only
+        // worker 0 running gently so the movie player never starves).
+        while (!failed &&
+            !canceled() &&
+            ((isPaused?.call() ?? false) ||
+                (workerIndex > 0 && (isThrottled?.call() ?? false)))) {
+          await Future<void>.delayed(const Duration(milliseconds: 150));
+        }
         // Throttle so a slow early segment can't blow up the pending buffer.
         while (nextIndex - nextWrite > _maxAhead && !failed && !canceled()) {
           await Future<void>.delayed(const Duration(milliseconds: 40));
@@ -96,21 +114,7 @@ class HlsDownloader {
         }
         if (key != null) {
           final iv = pl.explicitIv ?? hlsSeqIv(pl.mediaSequence + i);
-          // Off the main isolate. AES-128-CBC here is pure Dart (PointyCastle),
-          // so a few MB per segment is real CPU work on the thread that draws
-          // frames — with up to 16 of these in flight, downloading an encrypted
-          // stream visibly stutters the UI. Decrypting is the only part heavy
-          // enough to be worth moving; fetching and writing are I/O and already
-          // yield.
-          //
-          // One isolate per segment is the right trade here: spawning costs a
-          // few ms against tens of ms of decryption, and only encrypted streams
-          // pay it at all — an unencrypted download never reaches this branch.
-          bytes = await compute(_decryptSegment, (
-            data: bytes,
-            key: key,
-            iv: iv,
-          ));
+          bytes = await decryptWorker!.decrypt(bytes, key, iv);
         }
         // TS segments only (fMP4 has an init header and no 0x47 sync): drop any
         // decoy prefix so the saved file is clean TS external players can demux.
@@ -123,28 +127,35 @@ class HlsDownloader {
           done++;
           onProgress(done / total);
         }
+        if (isThrottled?.call() ?? false) {
+          await Future<void>.delayed(const Duration(milliseconds: 25));
+        }
       }
     }
 
-    // fMP4: write the init segment FIRST so the file has its ftyp+moov header
-    // before the moof+mdat fragments — otherwise the result is unplayable. TS
-    // playlists have no `#EXT-X-MAP`, so initUrl is null and this is skipped
-    // (TS downloads are unchanged). The init segment is never encrypted.
-    if (pl.initUrl != null) {
-      final init = await _fetchBytes(pl.initUrl!, headers);
-      if (init == null) {
-        await sink.close();
-        try {
-          if (await file.exists()) await file.delete();
-        } catch (_) {}
-        return 'init segment fetch failed';
+    try {
+      // fMP4: write the init segment FIRST so the file has its ftyp+moov header
+      // before the moof+mdat fragments — otherwise the result is unplayable. TS
+      // playlists have no `#EXT-X-MAP`, so initUrl is null and this is skipped
+      // (TS downloads are unchanged). The init segment is never encrypted.
+      if (pl.initUrl != null) {
+        final init = await _fetchBytes(pl.initUrl!, headers);
+        if (init == null) {
+          await sink.close();
+          try {
+            if (await file.exists()) await file.delete();
+          } catch (_) {}
+          return 'init segment fetch failed';
+        }
+        sink.add(init);
       }
-      sink.add(init);
-    }
 
-    await Future.wait(List.generate(concurrency, (_) => worker()));
-    await sink.flush();
-    await sink.close();
+      await Future.wait(List.generate(concurrency, worker));
+      await sink.flush();
+      await sink.close();
+    } finally {
+      await decryptWorker?.dispose();
+    }
 
     if (failed || canceled() || nextWrite < total) {
       try {
@@ -397,11 +408,96 @@ class _MediaPlaylist {
   String? initUrl;
 }
 
-/// [hlsAesCbcDecrypt] shaped for [compute] — one argument, top-level, so it can
-/// cross an isolate boundary.
-Uint8List _decryptSegment(
-  ({Uint8List data, Uint8List key, Uint8List iv}) m,
-) => hlsAesCbcDecrypt(m.data, m.key, m.iv);
+/// Persistent worker isolate for AES-128-CBC segment decryption, avoiding
+/// per-segment isolate spawn overhead across long streams.
+class _DecryptWorker {
+  _DecryptWorker._(this._isolate, this._sendPort, this._receivePort) {
+    _sub = _receivePort.listen(_onResponse);
+  }
+
+  final Isolate _isolate;
+  final SendPort _sendPort;
+  final ReceivePort _receivePort;
+  late final StreamSubscription<dynamic> _sub;
+  final Map<int, Completer<Uint8List>> _pending = {};
+  int _nextId = 0;
+  bool _disposed = false;
+
+  static Future<_DecryptWorker> spawn() async {
+    final handshake = ReceivePort();
+    final isolate = await Isolate.spawn(_decryptIsolateMain, handshake.sendPort);
+    final sendPort = await handshake.first as SendPort;
+    handshake.close();
+    return _DecryptWorker._(isolate, sendPort, ReceivePort());
+  }
+
+  Future<Uint8List> decrypt(Uint8List data, Uint8List key, Uint8List iv) {
+    if (_disposed) {
+      return Future.value(hlsAesCbcDecrypt(data, key, iv));
+    }
+    final id = _nextId++;
+    final completer = Completer<Uint8List>();
+    _pending[id] = completer;
+    _sendPort.send((
+      id: id,
+      reply: _receivePort.sendPort,
+      data: TransferableTypedData.fromList([data]),
+      key: key,
+      iv: iv,
+    ));
+    return completer.future;
+  }
+
+  void _onResponse(dynamic msg) {
+    if (msg is! ({int id, TransferableTypedData data})) return;
+    final completer = _pending.remove(msg.id);
+    if (completer != null && !completer.isCompleted) {
+      completer.complete(msg.data.materialize().asUint8List());
+    }
+  }
+
+  Future<void> dispose() async {
+    if (_disposed) return;
+    _disposed = true;
+    for (final c in _pending.values) {
+      if (!c.isCompleted) {
+        c.completeError(StateError('Decrypt worker disposed'));
+      }
+    }
+    _pending.clear();
+    _sendPort.send(null);
+    await _sub.cancel();
+    _receivePort.close();
+    _isolate.kill(priority: Isolate.beforeNextEvent);
+  }
+}
+
+void _decryptIsolateMain(SendPort initPort) {
+  final inbox = ReceivePort();
+  initPort.send(inbox.sendPort);
+  inbox.listen((msg) {
+    if (msg == null) {
+      inbox.close();
+      return;
+    }
+    final req = msg as ({
+      int id,
+      SendPort reply,
+      TransferableTypedData data,
+      Uint8List key,
+      Uint8List iv,
+    });
+    final plain = hlsAesCbcDecrypt(
+      req.data.materialize().asUint8List(),
+      req.key,
+      req.iv,
+    );
+    req.reply.send((
+      id: req.id,
+      data: TransferableTypedData.fromList([plain]),
+    ));
+  });
+}
 
 // ── Crypto helpers (top-level so they're unit-testable) ──────────────────────
 

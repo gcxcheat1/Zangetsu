@@ -95,9 +95,20 @@ void downloadServiceOnStart(ServiceInstance service) async {
   var parallelLimit = 3;
   // Live worker count — [pump] tops it back up to [parallelLimit] as jobs arrive.
   var running = 0;
+  // Throttles background download CPU/network/IPC while watching a movie.
+  var playbackActive = false;
+  String? activePlaybackJobId;
+  var lastNotifMs = 0;
 
-  Future<void> setNotif(String title, String content) async {
+  Future<void> setNotif(
+    String title,
+    String content, {
+    bool force = false,
+  }) async {
     if (service is AndroidServiceInstance) {
+      final now = DateTime.now().millisecondsSinceEpoch;
+      if (!force && now - lastNotifMs < 1000) return;
+      lastNotifMs = now;
       await service.setForegroundNotificationInfo(title: title, content: content);
     }
   }
@@ -109,6 +120,9 @@ void downloadServiceOnStart(ServiceInstance service) async {
     final id = job['id'] as String;
     queuedIds.remove(id);
     runningIds.add(id);
+    if (playbackActive && activePlaybackJobId == null) {
+      activePlaybackJobId = id;
+    }
     HlsDownloadJournal? journal;
     try {
       journal = await journalFuture;
@@ -126,19 +140,34 @@ void downloadServiceOnStart(ServiceInstance service) async {
       final sharedSubDir = job['sharedSubDir'] as String? ?? DownloadService.sharedDir;
       final connections = job['connections'] as int?;
 
-      await setNotif('Downloading $showTitle', '$label · 0%');
+      await setNotif('Downloading $showTitle', '$label · 0%', force: true);
       service.invoke('progress', {'id': id, 'progress': 0.0});
 
       var lastPct = -1;
+      var lastInvokeMs = 0;
+      var lastInvokePct = -1;
       final failReason = await hls.download(
         url: url,
         headers: headers,
         outputPath: outputPath,
         preferredQuality: quality,
         connections: connections,
+        isThrottled: () => playbackActive,
+        isPaused: () =>
+            playbackActive &&
+            activePlaybackJobId != null &&
+            activePlaybackJobId != id,
         onProgress: (p) {
-          service.invoke('progress', {'id': id, 'progress': p});
+          final now = DateTime.now().millisecondsSinceEpoch;
           final pct = (p * 100).floor();
+          final ipcGap = playbackActive ? 1000 : 500;
+          if (p >= 1.0 ||
+              (now - lastInvokeMs >= ipcGap &&
+                  (pct != lastInvokePct || now - lastInvokeMs >= 1500))) {
+            lastInvokeMs = now;
+            lastInvokePct = pct;
+            service.invoke('progress', {'id': id, 'progress': p});
+          }
           if (pct != lastPct) {
             lastPct = pct;
             setNotif('Downloading $showTitle', '$label · $pct%');
@@ -200,6 +229,9 @@ void downloadServiceOnStart(ServiceInstance service) async {
       }
     } finally {
       runningIds.remove(id);
+      if (activePlaybackJobId == id) {
+        activePlaybackJobId = runningIds.isEmpty ? null : runningIds.first;
+      }
     }
   }
 
@@ -223,7 +255,9 @@ void downloadServiceOnStart(ServiceInstance service) async {
   // on EVERY new job, so episodes queued one-by-one still fill all the parallel
   // slots — not just the first worker.
   void pump() {
-    final limit = parallelLimit.clamp(1, DownloadPrefs.parallelMax);
+    final limit = playbackActive
+        ? 1
+        : parallelLimit.clamp(1, DownloadPrefs.parallelMax);
     while (running < limit && queue.isNotEmpty) {
       if (running == 0 && service is AndroidServiceInstance) {
         service.setAsForegroundService();
@@ -285,6 +319,11 @@ void downloadServiceOnStart(ServiceInstance service) async {
     if (id != null) canceled.remove(id);
     final p = data['parallel'];
     if (p is int) parallelLimit = p;
+    final active = data['playbackActive'];
+    if (active is bool) {
+      playbackActive = active;
+      if (!playbackActive) activePlaybackJobId = null;
+    }
     await queueJob(data, persist: true);
   });
   service.on('sync').listen((_) => unawaited(restorePendingJobs()));
@@ -295,6 +334,17 @@ void downloadServiceOnStart(ServiceInstance service) async {
     final n = data?['n'];
     if (n is int) {
       parallelLimit = n;
+      pump();
+    }
+  });
+  service.on('setPlaybackActive').listen((data) {
+    final next = data?['active'] == true;
+    if (next == playbackActive) return;
+    playbackActive = next;
+    if (playbackActive) {
+      activePlaybackJobId = runningIds.isEmpty ? null : runningIds.first;
+    } else {
+      activePlaybackJobId = null;
       pump();
     }
   });
