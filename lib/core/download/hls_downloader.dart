@@ -89,17 +89,21 @@ class HlsDownloader {
 
     Future<void> worker(int workerIndex) async {
       while (true) {
-        if (failed || canceled()) return;
+        if (failed || canceled() || nextIndex >= total) return;
         // Yield when another job has priority or playback is active (keep only
         // worker 0 running gently so the movie player never starves).
         while (!failed &&
             !canceled() &&
+            nextIndex < total &&
             ((isPaused?.call() ?? false) ||
                 (workerIndex > 0 && (isThrottled?.call() ?? false)))) {
           await Future<void>.delayed(const Duration(milliseconds: 150));
         }
         // Throttle so a slow early segment can't blow up the pending buffer.
-        while (nextIndex - nextWrite > _maxAhead && !failed && !canceled()) {
+        while (nextIndex - nextWrite > _maxAhead &&
+            !failed &&
+            !canceled() &&
+            nextIndex < total) {
           await Future<void>.delayed(const Duration(milliseconds: 40));
         }
         if (failed || canceled()) return;
