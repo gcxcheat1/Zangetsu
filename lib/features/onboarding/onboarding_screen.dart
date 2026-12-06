@@ -1,10 +1,7 @@
 import 'dart:async';
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
 
 import '../../core/ui/splash_style.dart';
-import 'genjutsu_splash.dart';
 import 'package:hive/hive.dart';
 
 import '../../core/app_mode.dart';
@@ -74,90 +71,29 @@ class _SplashScreenState extends State<SplashScreen>
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.bg,
+      backgroundColor: Colors.black,
       body: AnimatedBuilder(
         animation: _c,
         builder: (context, _) {
-          // The mark being cut in, driven by the same controller — one ticker
-          // either way, so picking it costs nothing the wordmark did not.
-          if (_bankai) {
-            return Center(
-              child: LayoutBuilder(
-                builder: (context, box) {
-                  final enter = Curves.easeOutCubic.transform(
-                    _c.value.clamp(0.0, 1.0),
-                  );
-                  return Opacity(
-                    opacity: _fade.value,
-                    child: Transform.scale(
-                      scale: 0.94 + 0.06 * enter,
-                      child: GenjutsuSplash(
-                        size: math.min(box.maxWidth * 0.62, 320),
-                      ),
-                    ),
-                  );
-                },
-              ),
-            );
-          }
-          final r = _reveal.value;
-          return Stack(
-            children: [
-              // Soft coral glow behind the wordmark — echoes the logo's circle.
-              Center(
-                child: Opacity(
-                  opacity: _glow.value,
-                  child: Container(
-                    width: 460,
-                    height: 460,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      gradient: RadialGradient(
-                        colors: [
-                          AppColors.accent.withValues(alpha: 0.18),
-                          AppColors.accent.withValues(alpha: 0.05),
-                          Colors.transparent,
-                        ],
-                        stops: const [0.0, 0.45, 1.0],
-                      ),
-                    ),
-                  ),
+          final enter = Curves.easeOutCubic.transform(
+            _c.value.clamp(0.0, 1.0),
+          );
+          final asset = _bankai
+              ? 'assets/brand/splash_1.jpg'
+              : 'assets/brand/splash_2.jpg';
+          return Center(
+            child: Opacity(
+              opacity: _fade.value,
+              child: Transform.scale(
+                scale: 0.94 + 0.06 * enter,
+                child: Image.asset(
+                  asset,
+                  fit: _bankai ? BoxFit.contain : BoxFit.cover,
+                  width: _bankai ? null : double.infinity,
+                  height: _bankai ? null : double.infinity,
                 ),
               ),
-              // Wordmark — wipe reveal (left→right) + fade + slight scale settle.
-              Center(
-                child: FractionallySizedBox(
-                  widthFactor: 0.62,
-                  child: Opacity(
-                    opacity: _fade.value,
-                    child: Transform.scale(
-                      scale: 0.94 + 0.06 * r,
-                      child: ShaderMask(
-                        blendMode: BlendMode.dstIn,
-                        shaderCallback: (rect) => LinearGradient(
-                          begin: Alignment.centerLeft,
-                          end: Alignment.centerRight,
-                          colors: const [
-                            Colors.white,
-                            Colors.white,
-                            Colors.transparent,
-                          ],
-                          stops: [
-                            0.0,
-                            (r - 0.07).clamp(0.0, 1.0),
-                            r.clamp(0.0001, 1.0),
-                          ],
-                        ).createShader(rect),
-                        child: Image.asset(
-                          'assets/icon/wordmark.png',
-                          fit: BoxFit.contain,
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ],
+            ),
           );
         },
       ),

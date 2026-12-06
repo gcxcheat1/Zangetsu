@@ -158,11 +158,17 @@ class _DeveloperRow extends StatelessWidget {
             child: Row(
               children: [
                 ClipOval(
-                  child: Image.asset(
-                    'assets/icon/developer_avatar.png',
+                  child: Image.network(
+                    'https://github.com/alvifps.png?size=200',
                     width: 46,
                     height: 46,
                     fit: BoxFit.cover,
+                    errorBuilder: (_, _, _) => Image.asset(
+                      'assets/icon/developer_avatar.png',
+                      width: 46,
+                      height: 46,
+                      fit: BoxFit.cover,
+                    ),
                   ),
                 ),
                 const SizedBox(width: 14),
@@ -171,7 +177,7 @@ class _DeveloperRow extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'alvifps',
+                        'ALVI',
                         style: AppText.headline.copyWith(
                           color: AppColors.textPrimary,
                           fontWeight: FontWeight.w700,

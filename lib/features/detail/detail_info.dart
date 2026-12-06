@@ -121,18 +121,12 @@ class _ChipTabs extends StatelessWidget {
   const _ChipTabs({
     required this.controller,
     required this.labels,
-    this.trailingLabel,
-    this.trailingIcon,
   });
 
   final TabController controller;
 
   /// The leading chips, in tab order.
   final List<String> labels;
-
-  /// Optional last tab, shown on the right edge.
-  final String? trailingLabel;
-  final IconData? trailingIcon;
 
   @override
   Widget build(BuildContext context) {
@@ -142,44 +136,21 @@ class _ChipTabs extends StatelessWidget {
       animation: controller,
       builder: (context, _) {
         final current = controller.index;
-        return LayoutBuilder(
-          builder: (context, box) => SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            physics: const ClampingScrollPhysics(),
-            padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
-            // Comments sits on the right edge when there is room. On a very
-            // narrow screen the row scrolls sideways instead of overflowing.
-            child: ConstrainedBox(
-              constraints: BoxConstraints(minWidth: box.maxWidth - 32),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      for (var i = 0; i < labels.length; i++) ...[
-                        if (i > 0) const SizedBox(width: 8),
-                        _TabChip(
-                          label: labels[i],
-                          selected: current == i,
-                          onTap: () => controller.animateTo(i),
-                        ),
-                      ],
-                    ],
+        return Padding(
+          padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
+          child: Row(
+            children: [
+              for (var i = 0; i < labels.length; i++) ...[
+                if (i > 0) const SizedBox(width: 10),
+                Expanded(
+                  child: _TabChip(
+                    label: labels[i],
+                    selected: current == i,
+                    onTap: () => controller.animateTo(i),
                   ),
-                  if (trailingLabel != null) ...[
-                    const SizedBox(width: 8),
-                    _TabChip(
-                      label: trailingLabel!,
-                      icon: trailingIcon,
-                      selected: current == labels.length,
-                      onTap: () => controller.animateTo(labels.length),
-                    ),
-                  ],
-                ],
-              ),
-            ),
+                ),
+              ],
+            ],
           ),
         );
       },
@@ -228,14 +199,14 @@ class _TabChipState extends State<_TabChip> {
           duration: const Duration(milliseconds: 90),
           curve: Curves.easeOut,
           child: Container(
-            height: 36,
+            height: 40,
             padding: const EdgeInsets.symmetric(horizontal: 16),
             decoration: BoxDecoration(
               color: on ? AppColors.accentSoft : AppColors.surface2,
-              borderRadius: BorderRadius.circular(18),
+              borderRadius: BorderRadius.circular(20),
             ),
             child: Row(
-              mainAxisSize: MainAxisSize.min,
+              mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 if (widget.icon != null) ...[
                   Icon(widget.icon, size: 16, color: fg),
@@ -245,7 +216,7 @@ class _TabChipState extends State<_TabChip> {
                   widget.label,
                   style: AppText.caption.copyWith(
                     color: fg,
-                    fontSize: 13.5,
+                    fontSize: 14,
                     fontWeight: on ? FontWeight.w700 : FontWeight.w600,
                   ),
                 ),

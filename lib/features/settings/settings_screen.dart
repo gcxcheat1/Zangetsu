@@ -27,6 +27,7 @@ import '../../core/di/injector.dart';
 import '../../core/platform/apple_tv.dart';
 import '../../core/playback/external_player.dart';
 import '../../core/playback/playback_prefs.dart';
+import '../../core/ui/detail_prefs.dart';
 import '../home/home_catalogue_prefs.dart';
 import '../../core/privacy/incognito_mode.dart';
 import '../../core/profiles/viewer_profile.dart';
@@ -1114,6 +1115,46 @@ class _SettingsScreenState extends State<SettingsScreen> {
             : l10n.batchDownloadClassic,
       ),
       onTap: _pickBatchDownloadStyle,
+    ),
+    _SettingsEntry(
+      section: SettingsSection.interface,
+      group: 'Episodes',
+      icon: Icons.subtitles_outlined,
+      title: 'Default Sub / Dub',
+      subtitle: 'Auto-selected when opening a show page',
+      keywords: 'sub dub default audio language episode tab',
+      trailing: SegmentedButton<String>(
+        showSelectedIcon: false,
+        segments: const [
+          ButtonSegment(value: 'sub', label: Text('Sub')),
+          ButtonSegment(value: 'dub', label: Text('Dub')),
+        ],
+        selected: {sl<PlaybackPrefs>().defaultCategory},
+        onSelectionChanged: (s) async {
+          await sl<PlaybackPrefs>().setDefaultCategory(s.single);
+          if (mounted) setState(() {});
+        },
+      ),
+    ),
+    _SettingsEntry(
+      section: SettingsSection.interface,
+      group: 'Episodes',
+      icon: Icons.view_module_outlined,
+      title: 'Default episode mode',
+      subtitle: 'How episode lists open by default',
+      keywords: 'episode mode list grid view default',
+      trailing: SegmentedButton<bool>(
+        showSelectedIcon: false,
+        segments: const [
+          ButtonSegment(value: false, label: Text('List')),
+          ButtonSegment(value: true, label: Text('Grid')),
+        ],
+        selected: {DetailPrefs.gridEpisodesDefault},
+        onSelectionChanged: (s) async {
+          await DetailPrefs.setGridEpisodesDefault(s.single);
+          if (mounted) setState(() {});
+        },
+      ),
     ),
     _SettingsEntry(
       section: SettingsSection.interface,

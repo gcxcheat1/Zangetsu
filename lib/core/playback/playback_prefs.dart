@@ -272,7 +272,7 @@ class PlaybackPrefs {
 
   /// Preferred audio category: 'sub'|'dub'.
   String get defaultCategory =>
-      _box.get('defaultCategory', defaultValue: 'sub') as String;
+      _box.get('defaultCategory', defaultValue: 'dub') as String;
   Future<void> setDefaultCategory(String value) =>
       _box.put('defaultCategory', value);
 

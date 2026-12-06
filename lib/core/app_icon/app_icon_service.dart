@@ -43,19 +43,14 @@ class AppIconService {
   /// manifest and with `MainActivity.currentIconAlias()`'s fallback — all three
   /// have to name the same icon, or the launcher shows one thing while Settings
   /// claims another.
-  static const String defaultId = 'crescent';
+  static const String defaultId = 'default';
 
   /// [defaultId] first — the picker leads with what a fresh install is
   /// actually wearing.
   static const List<AppIconOption> options = [
     AppIconOption(
-      id: 'crescent',
-      label: 'Akatsuki',
-      asset: 'assets/icon/preview_crescent.png',
-    ),
-    AppIconOption(
       id: 'default',
-      label: 'Akatsuki Cloud',
+      label: 'Akatsuki',
       asset: 'assets/icon/preview_default.png',
     ),
     AppIconOption(

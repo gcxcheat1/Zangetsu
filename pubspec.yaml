@@ -301,6 +301,8 @@ flutter:
     - assets/icon/app_icon.png
     # Animated brand mark used by the splash and the About header.
     - assets/brand/genjutsu_splash.gif
+    - assets/brand/splash_1.jpg
+    - assets/brand/splash_2.jpg
     # Developer card portrait (the fork owner's GitHub avatar).
     - assets/icon/developer_avatar.png
     # Launcher-icon previews for the Appearance picker (mipmaps are not

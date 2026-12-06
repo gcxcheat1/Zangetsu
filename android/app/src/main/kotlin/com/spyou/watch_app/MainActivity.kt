@@ -110,11 +110,11 @@ class MainActivity : AppCompatActivity(), FlutterEngineConfigurator {
     /// The one alias carrying android:enabled="true". Named because two places
     /// below have to reason about "enabled because the manifest says so"
     /// separately from "enabled because the user chose it".
-    private val MANIFEST_ICON = "crescent"
+    private val MANIFEST_ICON = "default"
 
-    /// The enabled alias, or "crescent" when nothing has been set. A component
+    /// The enabled alias, or "default" when nothing has been set. A component
     /// left at COMPONENT_ENABLED_STATE_DEFAULT takes the manifest's
-    /// android:enabled, which is true only for the Crescent alias — so that is
+    /// android:enabled, which is true only for the Default alias — so that is
     /// what an untouched install is really showing. Must match
     /// `AppIconService.defaultId` and the manifest.
     private fun currentIconAlias(): String {
@@ -123,7 +123,7 @@ class MainActivity : AppCompatActivity(), FlutterEngineConfigurator {
             val state = pm.getComponentEnabledSetting(ComponentName(this, cls))
             if (state == PackageManager.COMPONENT_ENABLED_STATE_ENABLED) return id
         }
-        return "crescent"
+        return "default"
     }
 
     /// Enables [id]'s alias and disables the others.

@@ -60,7 +60,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.genjutsu.app"
+        applicationId = "com.akatsuki.app"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         minSdk = flutter.minSdkVersion
         targetSdk = flutter.targetSdkVersion
