@@ -61,7 +61,7 @@ class Environment {
   // matching Android intent-filter. Client secrets are embedded where the
   // provider's token exchange requires it (MAL = PKCE, no secret; Simkl needs
   // one) — standard for these APIs and low-risk.
-  static const String trackerRedirectScheme = 'zangetsu';
+  static const String trackerRedirectScheme = 'akatsuki';
 
   // AniList — implicit grant (token in URL fragment, 1-year, no secret).
   static const String anilistClientId = '59380';

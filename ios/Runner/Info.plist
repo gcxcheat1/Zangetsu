@@ -106,7 +106,7 @@
 			<string>com.spyou.watchApp</string>
 			<key>CFBundleURLSchemes</key>
 			<array>
-				<string>zangetsu</string>
+				<string>akatsuki</string>
 				<string>zangetsu-remote</string>
 				<string>discord-1518610045422665748</string>
 			</array>

@@ -14,7 +14,6 @@ import '../../core/profiles/viewer_profile.dart';
 import '../../l10n/l10n.dart';
 import '../../core/ui/animation_prefs.dart';
 import '../../core/ui/detail_prefs.dart';
-import '../../core/playback/playback_prefs.dart';
 
 /// Theme and colour: accent as preview cards (+ a Custom colour picker), the
 /// pure-black AMOLED toggle, the adaptive poster tint, the app font and how
@@ -558,23 +557,6 @@ class _AppearanceScreenState extends State<AppearanceScreen> {
           SettingsSectionLabel('Behaviour'),
           SettingsCard(
             children: [
-              SettingsTile(
-                icon: Icons.subtitles_outlined,
-                title: 'Default Sub / Dub',
-                subtitle: 'Auto-selected when opening a show page',
-                trailing: SegmentedButton<String>(
-                  showSelectedIcon: false,
-                  segments: const [
-                    ButtonSegment(value: 'sub', label: Text('Sub')),
-                    ButtonSegment(value: 'dub', label: Text('Dub')),
-                  ],
-                  selected: {sl<PlaybackPrefs>().defaultCategory},
-                  onSelectionChanged: (s) async {
-                    await sl<PlaybackPrefs>().setDefaultCategory(s.single);
-                    if (mounted) setState(() {});
-                  },
-                ),
-              ),
               SettingsTile(
                 icon: Icons.view_module_outlined,
                 title: 'Default episode view',

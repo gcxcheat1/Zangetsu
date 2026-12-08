@@ -1118,26 +1118,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
     _SettingsEntry(
       section: SettingsSection.interface,
       group: 'Episodes',
-      icon: Icons.subtitles_outlined,
-      title: 'Default Sub / Dub',
-      subtitle: 'Auto-selected when opening a show page',
-      keywords: 'sub dub default audio language episode tab',
-      trailing: SegmentedButton<String>(
-        showSelectedIcon: false,
-        segments: const [
-          ButtonSegment(value: 'sub', label: Text('Sub')),
-          ButtonSegment(value: 'dub', label: Text('Dub')),
-        ],
-        selected: {sl<PlaybackPrefs>().defaultCategory},
-        onSelectionChanged: (s) async {
-          await sl<PlaybackPrefs>().setDefaultCategory(s.single);
-          if (mounted) setState(() {});
-        },
-      ),
-    ),
-    _SettingsEntry(
-      section: SettingsSection.interface,
-      group: 'Episodes',
       icon: Icons.view_module_outlined,
       title: 'Default episode mode',
       subtitle: 'How episode lists open by default',

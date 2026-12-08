@@ -694,7 +694,7 @@ class MainActivity : AppCompatActivity(), FlutterEngineConfigurator {
                         } else {
                             Thread {
                                 android.os.Process.setThreadPriority(
-                                    android.os.Process.THREAD_PRIORITY_BACKGROUND,
+                                    android.os.Process.THREAD_PRIORITY_MORE_FAVORABLE,
                                 )
                                 val ok = com.spyou.watch_app.download.TsRemuxer.remux(input, output)
                                 runOnUiThread { result.success(ok) }

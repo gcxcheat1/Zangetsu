@@ -79,7 +79,7 @@ object TsRemuxer {
             // a single sample is still bigger — the previous fix aborted the whole
             // remux on the first oversized I-frame.
             var bufCap = maxOf(maxInputSize, 4 * 1024 * 1024).coerceAtMost(32 * 1024 * 1024)
-            var buffer = ByteBuffer.allocate(bufCap)
+            var buffer = ByteBuffer.allocateDirect(bufCap)
             val info = MediaCodec.BufferInfo()
             // Per extractor-track PTS bookkeeping. H.264 B-frame reordering makes
             // the presentation timestamp dip a few frames (<0.2s) between adjacent
@@ -89,9 +89,10 @@ object TsRemuxer {
             // we re-base so the track continues just past what we've emitted.
             val discontinuityUs = 1_000_000L // 1s — far above any B-frame dip
             val seamGapUs = 33_000L
-            val segMaxRaw = HashMap<Int, Long>() // max raw PTS since last (re)base
-            val offset = HashMap<Int, Long>()    // added to raw PTS
-            val maxOut = HashMap<Int, Long>()    // max output PTS emitted
+            val hasSegMax = BooleanArray(trackCount)
+            val segMaxRaw = LongArray(trackCount) // max raw PTS since last (re)base
+            val offset = LongArray(trackCount)    // added to raw PTS
+            val maxOut = LongArray(trackCount)    // max output PTS emitted
             while (true) {
                 val sampleTrack = extractor.sampleTrackIndex
                 if (sampleTrack < 0) break
@@ -105,7 +106,7 @@ object TsRemuxer {
                     catch (e: IllegalArgumentException) {
                         if (bufCap >= 32 * 1024 * 1024) throw e
                         bufCap = (bufCap * 2).coerceAtMost(32 * 1024 * 1024)
-                        buffer = ByteBuffer.allocate(bufCap)
+                        buffer = ByteBuffer.allocateDirect(bufCap)
                         Log.w(TAG, "grew sample buffer to $bufCap")
                     }
                 }
@@ -114,20 +115,20 @@ object TsRemuxer {
                 val pts: Long
                 if (raw < 0) {
                     // Unknown timestamp — keep the timeline moving forward.
-                    pts = (maxOut[sampleTrack] ?: 0L) + seamGapUs
+                    pts = maxOut[sampleTrack] + seamGapUs
                 } else {
-                    val segMax = segMaxRaw[sampleTrack]
-                    if (segMax != null && raw < segMax - discontinuityUs) {
+                    if (hasSegMax[sampleTrack] && raw < segMaxRaw[sampleTrack] - discontinuityUs) {
                         // Real backwards jump: re-base past the last emitted PTS.
-                        offset[sampleTrack] = (maxOut[sampleTrack] ?: 0L) + seamGapUs - raw
+                        offset[sampleTrack] = maxOut[sampleTrack] + seamGapUs - raw
                         segMaxRaw[sampleTrack] = raw
                         seams++
                     } else {
-                        segMaxRaw[sampleTrack] = maxOf(segMax ?: raw, raw)
+                        segMaxRaw[sampleTrack] = if (hasSegMax[sampleTrack]) maxOf(segMaxRaw[sampleTrack], raw) else raw
+                        hasSegMax[sampleTrack] = true
                     }
-                    pts = raw + (offset[sampleTrack] ?: 0L)
+                    pts = raw + offset[sampleTrack]
                 }
-                maxOut[sampleTrack] = maxOf(maxOut[sampleTrack] ?: pts, pts)
+                if (pts > maxOut[sampleTrack]) maxOut[sampleTrack] = pts
                 info.offset = 0
                 info.size = size
                 info.presentationTimeUs = pts

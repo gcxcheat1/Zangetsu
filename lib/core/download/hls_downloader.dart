@@ -23,8 +23,8 @@ class HlsDownloader {
 
   final Dio _dio;
 
-  static const int _concurrency = 8; // parallel segment fetches
-  static const int _maxAhead = 64; // cap out-of-order buffer (memory bound)
+  static const int _concurrency = 12; // parallel segment fetches
+  static const int _maxAhead = 96; // cap out-of-order buffer (memory bound)
 
   /// Tries per segment. Three, not more: a segment that fails three times with
   /// a growing gap between attempts is not a blip, and a thousand-segment
@@ -81,6 +81,7 @@ class HlsDownloader {
     var nextWrite = 0;
     var done = 0;
     var bytesWritten = 0;
+    var lastProgressMs = 0;
     var failed = false;
     String? failReason;
     // Reuse a single long-lived isolate for AES-128 decryption instead of
@@ -135,12 +136,16 @@ class HlsDownloader {
           nextWrite++;
           done++;
           final progress = done / total;
-          onProgress(progress);
-          if (onProgressBytes != null) {
-            final estimatedTotal = done > 0
-                ? ((bytesWritten / done) * total).round()
-                : 0;
-            onProgressBytes(progress, bytesWritten, estimatedTotal);
+          final nowMs = DateTime.now().millisecondsSinceEpoch;
+          if (done == total || nowMs - lastProgressMs >= 200) {
+            lastProgressMs = nowMs;
+            onProgress(progress);
+            if (onProgressBytes != null) {
+              final estimatedTotal = done > 0
+                  ? ((bytesWritten / done) * total).round()
+                  : 0;
+              onProgressBytes(progress, bytesWritten, estimatedTotal);
+            }
           }
         }
         if (isThrottled?.call() ?? false) {
