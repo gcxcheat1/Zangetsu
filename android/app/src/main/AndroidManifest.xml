@@ -141,21 +141,21 @@
                 <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
             </intent-filter>
             <!-- Tracker OAuth redirects (AniList / MyAnimeList / Simkl) sent back
-                 to zangetsu://<host> and captured by app_links. -->
+                 to akatsuki://<host> and captured by app_links. -->
             <intent-filter android:autoVerify="false">
                 <action android:name="android.intent.action.VIEW"/>
                 <category android:name="android.intent.category.DEFAULT"/>
                 <category android:name="android.intent.category.BROWSABLE"/>
-                <data android:scheme="zangetsu" android:host="anilist-auth"/>
-                <data android:scheme="zangetsu" android:host="mal-auth"/>
-                <data android:scheme="zangetsu" android:host="simkl-auth"/>
-                <data android:scheme="zangetsu" android:host="mangabaka-auth"/>
-                <!-- Shared-title deep link: zangetsu://open?d=…&t=… (see OpenLinkService). -->
-                <data android:scheme="zangetsu" android:host="open"/>
-                <data android:scheme="zangetsu" android:host="room"/>
-                <!-- TV pairing QR: zangetsu://pair?code=… (see OpenLinkService). -->
-                <data android:scheme="zangetsu" android:host="pair"/>
-                <data android:scheme="zangetsu-remote" android:host="remote"/>
+                <data android:scheme="akatsuki" android:host="anilist-auth"/>
+                <data android:scheme="akatsuki" android:host="mal-auth"/>
+                <data android:scheme="akatsuki" android:host="simkl-auth"/>
+                <data android:scheme="akatsuki" android:host="mangabaka-auth"/>
+                <!-- Shared-title deep link: akatsuki://open?d=…&t=… (see OpenLinkService). -->
+                <data android:scheme="akatsuki" android:host="open"/>
+                <data android:scheme="akatsuki" android:host="room"/>
+                <!-- TV pairing QR: akatsuki://pair?code=… (see OpenLinkService). -->
+                <data android:scheme="akatsuki" android:host="pair"/>
+                <data android:scheme="akatsuki-remote" android:host="remote"/>
             </intent-filter>
             <!-- Keep the hostless Discord callback separate from tracker hosts. -->
             <intent-filter>
@@ -165,16 +165,16 @@
                 <data android:scheme="discord-1518610045422665748"/>
             </intent-filter>
             <!-- "Open with" for local video files, so a file manager / Downloads
-                 offers Zangetsu the way it offers any other player.
+                 offers akatsuki the way it offers any other player.
 
-                 Deliberately NOT http/https: claiming those would put Zangetsu
+                 Deliberately NOT http/https: claiming those would put akatsuki
                  in the chooser for every video link on the web, which is the
                  fast way to make the app feel like spyware. file:// and
                  content:// only — something the user already has on the device.
 
-                 Separate <intent-filter> from the zangetsu:// block above on
+                 Separate <intent-filter> from the akatsuki:// block above on
                  purpose: within one filter Android ORs the schemes with the
-                 mime types, so merging them would also claim zangetsu://*
+                 mime types, so merging them would also claim akatsuki://*
                  video/* and, worse, every file:// host for the tracker hosts. -->
             <intent-filter android:label="@string/app_name">
                 <action android:name="android.intent.action.VIEW"/>
