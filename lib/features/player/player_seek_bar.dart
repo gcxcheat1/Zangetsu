@@ -23,7 +23,13 @@ class PlayerSeekBar extends StatefulWidget {
   State<PlayerSeekBar> createState() => _SeekRowState();
 }
 
-class _SeekRowState extends State<PlayerSeekBar> {
+class _SeekRowState extends State<PlayerSeekBar>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _waveCtrl = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 1600),
+  )..repeat();
+
   // While the user is dragging the thumb, hold the value locally so the live
   // position stream doesn't yank it back (which made it feel un-draggable).
   double? _dragMs;
@@ -109,6 +115,7 @@ class _SeekRowState extends State<PlayerSeekBar> {
 
   @override
   void dispose() {
+    _waveCtrl.dispose();
     _preview?.dispose();
     super.dispose();
   }
@@ -221,41 +228,51 @@ class _SeekRowState extends State<PlayerSeekBar> {
                               final bufferedFrac = totalMs > 0
                                   ? (bufMs / totalMs).clamp(0.0, 1.0)
                                   : 0.0;
-                              return SliderTheme(
-                                data: SliderTheme.of(context).copyWith(
-                                  activeTrackColor: AppColors.accent,
-                                  inactiveTrackColor: Colors.white24,
-                                  trackShape: _BufferedSliderTrackShape(
-                                    buffered: bufferedFrac,
-                                    bufferedColor: Colors.white.withValues(
-                                      alpha: 0.55,
+                              return AnimatedBuilder(
+                                animation: _waveCtrl,
+                                builder: (context, child) => SliderTheme(
+                                  data: SliderTheme.of(context).copyWith(
+                                    activeTrackColor: AppColors.accent,
+                                    inactiveTrackColor: Colors.white24,
+                                    trackShape: _BufferedSliderTrackShape(
+                                      buffered: bufferedFrac,
+                                      bufferedColor: Colors.white.withValues(
+                                        alpha: 0.55,
+                                      ),
+                                      wavePhase: _waveCtrl.value * 2 * math.pi,
+                                      waveAmplitude:
+                                          widget.controller.player.state.playing
+                                          ? 2.4
+                                          : 0.0,
+                                      marks: [
+                                        if (totalMs > 0 &&
+                                            sl<PlaybackPrefs>().skipIntro)
+                                          for (final iv
+                                              in widget
+                                                  .controller
+                                                  .currentSkips) ...[
+                                            (iv.start.inMilliseconds / totalMs)
+                                                .clamp(0.0, 1.0),
+                                            (iv.end.inMilliseconds / totalMs)
+                                                .clamp(0.0, 1.0),
+                                          ],
+                                      ],
                                     ),
-                                    marks: [
-                                      if (totalMs > 0 &&
-                                          sl<PlaybackPrefs>().skipIntro)
-                                        for (final iv
-                                            in widget
-                                                .controller
-                                                .currentSkips) ...[
-                                          (iv.start.inMilliseconds / totalMs)
-                                              .clamp(0.0, 1.0),
-                                          (iv.end.inMilliseconds / totalMs)
-                                              .clamp(0.0, 1.0),
-                                        ],
-                                    ],
+                                    thumbColor: Colors.white,
+                                    overlayColor: AppColors.accentSoft,
+                                    trackHeight: 6,
+                                    // Thumb grows while scrubbing (YouTube-style).
+                                    thumbShape: RoundSliderThumbShape(
+                                      enabledThumbRadius: _dragMs != null
+                                          ? 11
+                                          : 7,
+                                    ),
+                                    overlayShape:
+                                        const RoundSliderOverlayShape(
+                                          overlayRadius: 18,
+                                        ),
                                   ),
-                                  thumbColor: Colors.white,
-                                  overlayColor: AppColors.accentSoft,
-                                  trackHeight: 6,
-                                  // Thumb grows while scrubbing (YouTube-style).
-                                  thumbShape: RoundSliderThumbShape(
-                                    enabledThumbRadius: _dragMs != null
-                                        ? 11
-                                        : 7,
-                                  ),
-                                  overlayShape: const RoundSliderOverlayShape(
-                                    overlayRadius: 18,
-                                  ),
+                                  child: child!,
                                 ),
                                 child: Slider(
                                   min: 0,
@@ -335,11 +352,15 @@ class _BufferedSliderTrackShape extends SliderTrackShape
     required this.buffered,
     required this.bufferedColor,
     this.marks = const [],
+    this.wavePhase = 0.0,
+    this.waveAmplitude = 0.0,
   });
 
   /// Buffered fraction in [0, 1].
   final double buffered;
   final Color bufferedColor;
+  final double wavePhase;
+  final double waveAmplitude;
 
   /// Chapter/skip marker fractions in [0, 1] (AniSkip OP/ED boundaries),
   /// drawn as small notches poking above/below the track.
@@ -387,15 +408,44 @@ class _BufferedSliderTrackShape extends SliderTrackShape
       );
     }
 
-    // 3. Played (up to the thumb).
+    // 3. Played (up to the thumb) — animated wavy line while playing.
     final activeRight = thumbCenter.dx.clamp(rect.left, rect.right);
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(
-        Rect.fromLTRB(rect.left, rect.top, activeRight, rect.bottom),
-        radius,
-      ),
-      Paint()..color = sliderTheme.activeTrackColor ?? AppColors.accent,
-    );
+    final activePaint = Paint()
+      ..color = sliderTheme.activeTrackColor ?? AppColors.accent;
+    if (waveAmplitude > 0.05 && activeRight - rect.left > 6) {
+      final path = Path();
+      final cy = rect.center.dy;
+      const step = 3.0;
+      const freq = 0.14;
+      path.moveTo(
+        rect.left,
+        cy + math.sin(-wavePhase) * waveAmplitude,
+      );
+      for (var x = rect.left + step; x <= activeRight; x += step) {
+        final y = cy + math.sin((x - rect.left) * freq - wavePhase) * waveAmplitude;
+        path.lineTo(x, y);
+      }
+      path.lineTo(
+        activeRight,
+        cy + math.sin((activeRight - rect.left) * freq - wavePhase) * waveAmplitude,
+      );
+      canvas.drawPath(
+        path,
+        activePaint
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = rect.height
+          ..strokeCap = StrokeCap.round
+          ..strokeJoin = StrokeJoin.round,
+      );
+    } else {
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(
+          Rect.fromLTRB(rect.left, rect.top, activeRight, rect.bottom),
+          radius,
+        ),
+        activePaint,
+      );
+    }
 
     // 4. Chapter / skip markers (AniSkip OP/ED boundaries) — small notches
     // that overhang the track so they read as markers, not part of the fill.

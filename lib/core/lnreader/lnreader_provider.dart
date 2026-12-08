@@ -123,7 +123,7 @@ class LnReaderProvider implements BaseProvider, ReadingProvider {
     final j = Map<String, dynamic>.from(raw);
     return MediaDetail(
       id: url,
-      title: (j['name'] as String?) ?? '',
+      title: _cleanTitle(j['name'], j['title']),
       cover: _resolve(j['cover'] as String?),
       url: url,
       description: j['summary'] as String?,
@@ -211,7 +211,7 @@ class LnReaderProvider implements BaseProvider, ReadingProvider {
     final path = (j['path'] as String?) ?? '';
     return MediaItem(
       id: path,
-      title: (j['name'] as String?) ?? '',
+      title: _cleanTitle(j['name'], j['title']),
       cover: _resolve(j['cover'] as String?),
       url: path,
       type: ProviderType.novel,
@@ -241,12 +241,41 @@ class LnReaderProvider implements BaseProvider, ReadingProvider {
     final scanlator = scanlatorLabel(j['scanlator'] as String?);
     return Episode(
       id: path.isNotEmpty ? path : 'ch-$index',
-      title: (j['name'] as String?) ?? '',
+      title: _cleanTitle(j['name'], j['title']),
       number: chapterNumber ?? (index + 1).toDouble(),
       url: path,
       date: (releaseTime is String && releaseTime.isNotEmpty) ? releaseTime : null,
       scanlator: scanlator,
     );
+  }
+
+  static String _cleanTitle(dynamic rawName, [dynamic rawTitle]) {
+    var text = (rawName is String ? rawName : '').trim();
+    if (text.isEmpty && rawTitle is String) text = rawTitle.trim();
+    if (text.isEmpty) return '';
+    text = text
+        .replaceAll('&amp;', '&')
+        .replaceAll('&quot;', '"')
+        .replaceAll('&lt;', '<')
+        .replaceAll('&gt;', '>')
+        .replaceAll('&nbsp;', ' ')
+        .replaceAll('&rsquo;', "'")
+        .replaceAll('&lsquo;', "'")
+        .replaceAll('&ldquo;', '"')
+        .replaceAll('&rdquo;', '"')
+        .replaceAll('&ndash;', '–')
+        .replaceAll('&mdash;', '—')
+        .replaceAll('&#39;', "'")
+        .replaceAll('&#x27;', "'");
+    text = text.replaceAllMapped(RegExp(r'&#(\d+);'), (m) {
+      final code = int.tryParse(m.group(1)!);
+      return code != null ? String.fromCharCode(code) : m.group(0)!;
+    });
+    text = text.replaceAllMapped(RegExp(r'&#x([0-9a-fA-F]+);'), (m) {
+      final code = int.tryParse(m.group(1)!, radix: 16);
+      return code != null ? String.fromCharCode(code) : m.group(0)!;
+    });
+    return text.replaceAll(RegExp(r'\s+'), ' ').trim();
   }
 
   /// Resolves a possibly-relative `path`/`cover` value against [site]. Falls

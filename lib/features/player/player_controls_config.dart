@@ -32,7 +32,7 @@ const List<PlayerControl> kPlayerControls = [
   PlayerControl('tracks', 'Audio & subs', Icons.subtitles_rounded),
   PlayerControl('quality', 'Quality', Icons.high_quality_rounded),
   PlayerControl('sources', 'Sources', Icons.layers_rounded),
-  PlayerControl('more', 'More', Icons.more_vert_rounded, pinned: true),
+  PlayerControl('more', 'More', Icons.more_vert_rounded),
   PlayerControl('episodes', 'Episodes', Icons.video_library_outlined),
   PlayerControl('fit', 'Aspect ratio', Icons.fit_screen_rounded),
   PlayerControl('rotate', 'Portrait', Icons.screen_rotation_rounded),

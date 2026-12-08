@@ -119,7 +119,7 @@ class _AppUpdatingDialogState extends State<_AppUpdatingDialog> {
               ),
               const SizedBox(height: 16),
               Text(
-                'App is updating',
+                'Update coming',
                 style: AppText.title.copyWith(color: AppColors.textPrimary),
                 textAlign: TextAlign.center,
               ),

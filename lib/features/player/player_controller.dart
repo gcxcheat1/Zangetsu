@@ -917,6 +917,7 @@ class PlayerCubit extends Cubit<PlayerState> {
         await p.setProperty('vd-lavc-threads', '4');
         await p.setProperty('vd-lavc-skiploopfilter', 'nonkey');
         await p.setProperty('vd-lavc-fast', 'yes');
+        await p.setProperty('framedrop', 'vo');
         // On a cache underrun, pause audio+video together and wait until a little
         // is rebuffered before resuming, so they restart in lock-step instead of
         // audio-ahead (mirrors ExoPlayer's buffer-for-playback-after-rebuffer).

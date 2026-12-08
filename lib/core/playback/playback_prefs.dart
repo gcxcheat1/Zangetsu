@@ -438,7 +438,7 @@ class PlaybackPrefs {
   /// updates otherwise happen only when the user taps Update in Sources. A
   /// failed update always leaves the working version in place.
   bool get autoUpdateExtensions =>
-      _box.get('autoUpdateExtensions', defaultValue: false) as bool;
+      _box.get('autoUpdateExtensions', defaultValue: true) as bool;
   Future<void> setAutoUpdateExtensions(bool value) =>
       _box.put('autoUpdateExtensions', value);
 

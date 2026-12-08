@@ -135,22 +135,70 @@ List<HlsAudioRendition> parseHlsAudioRenditions(
   return out;
 }
 
+String _absolutiseAttrUri(String line, String masterUrl) {
+  final uri = hlsAttr(line, 'URI');
+  if (uri == null || uri.isEmpty) return line;
+  final abs = _resolve(uri, masterUrl);
+  return line.replaceFirst('URI="$uri"', 'URI="$abs"');
+}
+
 /// [playlist] rewritten to keep every video variant but only the audio
-/// rendition whose resolved URI is [keepUri]. All URIs are made absolute so the
-/// result plays from a local file. Returns null if [keepUri] isn't in there.
+/// rendition whose resolved URI is [keepUri] (preserving demuxed audio groups
+/// and absolutising all URIs so the result plays cleanly from a local file).
+/// Returns null if [keepUri] isn't in there.
 String? buildTrimmedMaster(String playlist, String masterUrl, String keepUri) {
   final lines = playlist.split(RegExp(r'\r?\n'));
-  final out = <String>[];
-  var kept = false;
+  String? keptGroupId;
   for (final raw in lines) {
     final line = raw.trim();
     if (line.startsWith('#EXT-X-MEDIA:') && hlsAttr(line, 'TYPE') == 'AUDIO') {
       final uri = hlsAttr(line, 'URI');
-      if (uri == null) continue;
-      final abs = _resolve(uri, masterUrl);
-      if (abs != keepUri) continue; // the 17 we never play
-      out.add(line.replaceFirst('URI="$uri"', 'URI="$abs"'));
-      kept = true;
+      if (uri != null && _resolve(uri, masterUrl) == keepUri) {
+        keptGroupId = hlsAttr(line, 'GROUP-ID');
+        break;
+      }
+    }
+  }
+
+  final out = <String>[];
+  var kept = false;
+  for (final raw in lines) {
+    final line = raw.trim();
+    if (line.startsWith('#EXT-X-MEDIA:')) {
+      final type = hlsAttr(line, 'TYPE');
+      if (type == 'AUDIO') {
+        final uri = hlsAttr(line, 'URI');
+        if (uri == null) continue;
+        final abs = _resolve(uri, masterUrl);
+        if (abs != keepUri) continue;
+        var updated = line.replaceFirst('URI="$uri"', 'URI="$abs"');
+        if (hlsAttr(updated, 'DEFAULT') != null) {
+          updated = updated.replaceFirst(RegExp(r'DEFAULT=(?:"[^"]*"|[^,]*)'), 'DEFAULT=YES');
+        } else {
+          updated = '$updated,DEFAULT=YES';
+        }
+        if (hlsAttr(updated, 'AUTOSELECT') != null) {
+          updated = updated.replaceFirst(RegExp(r'AUTOSELECT=(?:"[^"]*"|[^,]*)'), 'AUTOSELECT=YES');
+        } else {
+          updated = '$updated,AUTOSELECT=YES';
+        }
+        out.add(updated);
+        kept = true;
+        continue;
+      }
+      out.add(_absolutiseAttrUri(line, masterUrl));
+      continue;
+    }
+    if (line.startsWith('#EXT-X-STREAM-INF:') && keptGroupId != null) {
+      final audioGroup = hlsAttr(line, 'AUDIO');
+      if (audioGroup != null && audioGroup != keptGroupId) {
+        out.add(line.replaceFirst('AUDIO="$audioGroup"', 'AUDIO="$keptGroupId"'));
+        continue;
+      }
+    }
+    if (line.startsWith('#EXT-X-I-FRAME-STREAM-INF:') ||
+        line.startsWith('#EXT-X-SESSION-KEY:')) {
+      out.add(_absolutiseAttrUri(line, masterUrl));
       continue;
     }
     // A bare line after a STREAM-INF is a variant URI — absolutise it.

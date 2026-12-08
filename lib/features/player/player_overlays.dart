@@ -58,11 +58,10 @@ class _AdjustHud extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 10),
-            // Vertical fill track (bottom-anchored). Accent, matching the seek
-            // bar's played portion — but no glow: nothing else in the player
-            // glows any more, and it was the loudest thing on screen.
+            // Vertical fill track (bottom-anchored) with smooth spring fill +
+            // subtle animated glow.
             SizedBox(
-              width: 6,
+              width: 8,
               height: 118,
               child: Stack(
                 children: [
@@ -70,21 +69,31 @@ class _AdjustHud extends StatelessWidget {
                     child: DecoratedBox(
                       decoration: BoxDecoration(
                         color: Colors.white.withValues(alpha: 0.22),
-                        borderRadius: BorderRadius.circular(3),
+                        borderRadius: BorderRadius.circular(4),
                       ),
                     ),
                   ),
                   Align(
                     alignment: Alignment.bottomCenter,
                     child: AnimatedFractionallySizedBox(
-                      duration: const Duration(milliseconds: 120),
-                      curve: Curves.easeOut,
+                      duration: const Duration(milliseconds: 160),
+                      curve: Curves.easeOutCubic,
                       heightFactor: fill,
                       widthFactor: 1,
-                      child: DecoratedBox(
+                      child: AnimatedContainer(
+                        duration: const Duration(milliseconds: 160),
+                        curve: Curves.easeOutCubic,
                         decoration: BoxDecoration(
                           color: fillColor,
-                          borderRadius: BorderRadius.circular(3),
+                          borderRadius: BorderRadius.circular(4),
+                          boxShadow: [
+                            if (fill > 0.02)
+                              BoxShadow(
+                                color: fillColor.withValues(alpha: 0.45),
+                                blurRadius: 8,
+                                spreadRadius: 0.5,
+                              ),
+                          ],
                         ),
                       ),
                     ),
@@ -93,8 +102,13 @@ class _AdjustHud extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 10),
-            // Icon at the bottom.
-            Icon(_icon, color: tint, size: 20),
+            // Animated icon at the bottom.
+            AnimatedSwitcher(
+              duration: const Duration(milliseconds: 160),
+              transitionBuilder: (child, anim) =>
+                  ScaleTransition(scale: anim, child: child),
+              child: Icon(_icon, key: ValueKey(_icon), color: tint, size: 20),
+            ),
           ],
         ),
       ),
