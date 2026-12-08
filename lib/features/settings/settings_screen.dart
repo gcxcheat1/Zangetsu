@@ -1117,26 +1117,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
     ),
     _SettingsEntry(
       section: SettingsSection.interface,
-      group: 'Episodes',
-      icon: Icons.view_module_outlined,
-      title: 'Default episode mode',
-      subtitle: 'How episode lists open by default',
-      keywords: 'episode mode list grid view default',
-      trailing: SegmentedButton<bool>(
-        showSelectedIcon: false,
-        segments: const [
-          ButtonSegment(value: false, label: Text('List')),
-          ButtonSegment(value: true, label: Text('Grid')),
-        ],
-        selected: {DetailPrefs.gridEpisodesDefault},
-        onSelectionChanged: (s) async {
-          await DetailPrefs.setGridEpisodesDefault(s.single);
-          if (mounted) setState(() {});
-        },
-      ),
-    ),
-    _SettingsEntry(
-      section: SettingsSection.interface,
       group: 'Language',
       icon: Icons.translate_rounded,
       title: l10n.titleLanguage,

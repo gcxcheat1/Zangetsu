@@ -17,6 +17,7 @@ import 'package:hive_flutter/hive_flutter.dart';
 import 'package:zangetsu_source_bridge/zangetsu_source_bridge.dart';
 
 import '../announce/announcement.dart';
+import '../app_status_gate.dart';
 import '../logging/log_report_service.dart';
 import '../mangayomi/mangayomi_manager.dart';
 import '../announce/announcement_service.dart';
@@ -822,6 +823,7 @@ Future<void> initDependencies({bool Function()? isOffline}) async {
   // This runs on a microtask so it never blocks or slows app startup. Any
   // failure is caught and logged; it must never propagate to the caller.
   _aniyomiBootFuture = Future.microtask(() async {
+    if (!await AppStatusGate.check()) return;
     try {
       if (!Hive.isBoxOpen(AniyomiExtensionService.installedBoxName)) {
         await openBoxSafely<dynamic>(AniyomiExtensionService.installedBoxName);
@@ -888,6 +890,7 @@ Future<void> initDependencies({bool Function()? isOffline}) async {
   //     ever loaded, so no MihonProvider is ever constructed.
   _mihonBootFuture = Future.microtask(() async {
     if (!Platform.isAndroid) return; // Mihon extensions are Android-only (DEX)
+    if (!await AppStatusGate.check()) return;
     try {
       if (!Hive.isBoxOpen(MihonExtensionService.installedBoxName)) {
         await openBoxSafely<dynamic>(MihonExtensionService.installedBoxName);
@@ -1167,6 +1170,7 @@ Future<void> initDependencies({bool Function()? isOffline}) async {
   // after ActiveSourceCubit + HomeCubit exist, so the restore below is safe.
   // Any failure is caught and logged; it must never propagate to the caller.
   _csBootFuture = Future.microtask(() async {
+    if (!await AppStatusGate.check()) return;
     try {
       await csManager.loadInstalled();
       // Honor a saved `cs:` active source that wasn't loaded yet at boot
@@ -1190,6 +1194,7 @@ Future<void> initDependencies({bool Function()? isOffline}) async {
   // ready as soon as the shell mounts, instead of waiting until after splash.
   if (!isTv) {
     _jsBootFuture = Future.microtask(() async {
+      if (!await AppStatusGate.check()) return;
       try {
         final selected = sl<ActiveSourceCubit>().state;
         await registry.loadAll(
@@ -1224,6 +1229,7 @@ Future<void>? _jsBootFuture;
 /// have finished loading, or reloads them when [force] is true. Safe to call
 /// from cold start, source lookups, or pull-to-refresh.
 Future<void> ensureAllSourcesLoaded({bool force = false}) async {
+  if (!await AppStatusGate.check()) return;
   final pending = <Future<void>>[];
   if (_aniyomiBootFuture != null) pending.add(_aniyomiBootFuture!);
   if (_mihonBootFuture != null) pending.add(_mihonBootFuture!);

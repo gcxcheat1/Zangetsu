@@ -7,6 +7,7 @@ import 'package:background_downloader/background_downloader.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
 import 'package:get_it/get_it.dart';
 import 'package:hive/hive.dart';
 import 'package:path_provider/path_provider.dart';
@@ -35,13 +36,47 @@ import 'video_destination.dart';
 /// finish in the public Downloads folder. Records persist in the Hive
 /// `downloads` box so the library survives restarts. A [ChangeNotifier] so the
 /// UI can rebuild live. See docs/downloads-feature.md.
-class DownloadManager extends ChangeNotifier {
+class DownloadManager extends ChangeNotifier with WidgetsBindingObserver {
   DownloadManager(
     this._repo, [
     DownloadPrefs? downloadPrefs,
     TorrentDownloadService? torrentSvc,
   ]) : _downloadPrefs = downloadPrefs ?? DownloadPrefs(),
-       _torrentSvc = torrentSvc ?? TorrentDownloadService();
+       _torrentSvc = torrentSvc ?? TorrentDownloadService() {
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  final Set<String> _bgPausedIds = {};
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.paused) {
+      if (_downloadPrefs.downloadInBackground) return;
+      for (final rec in records) {
+        if (rec.status == DownloadStatus.downloading) {
+          _bgPausedIds.add(rec.id);
+          unawaited(pause(rec));
+        }
+      }
+    } else if (state == AppLifecycleState.resumed) {
+      if (_bgPausedIds.isEmpty) return;
+      final ids = _bgPausedIds.toList();
+      _bgPausedIds.clear();
+      for (final id in ids) {
+        final rec = _recordForId(id);
+        if (rec != null && rec.status == DownloadStatus.paused) {
+          unawaited(resume(rec));
+        }
+      }
+    }
+  }
+
+  DownloadRecord? _recordForId(String id) {
+    for (final r in records) {
+      if (r.id == id) return r;
+    }
+    return null;
+  }
 
   /// The ROUTER, not the source repository.
   ///

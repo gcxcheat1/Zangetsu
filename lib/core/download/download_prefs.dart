@@ -83,4 +83,11 @@ class DownloadPrefs {
 
   Future<void> setConnectionsPerDownload(int n) =>
       _box.put('connections', n.clamp(connectionsMin, connectionsMax));
+
+  /// Whether active downloads continue running when the app is backgrounded.
+  bool get downloadInBackground =>
+      _box.get('downloadInBackground', defaultValue: true) as bool;
+
+  Future<void> setDownloadInBackground(bool value) =>
+      _box.put('downloadInBackground', value);
 }

@@ -8,6 +8,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 
 import '../../core/app_mode.dart';
+import '../../core/app_status_gate.dart';
 import '../../core/di/injector.dart';
 import '../../core/stremio/stremio_poster_shape.dart';
 import '../../core/metadata/streaming_service.dart';
@@ -239,6 +240,15 @@ class _HomeViewState extends State<_HomeView> {
     _updateChecked = true;
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       if (!mounted) return;
+      final allowed = await AppStatusGate.check();
+      if (!mounted) return;
+      if (!allowed) {
+        await showAppUpdatingDialog(
+          context,
+          onUnlocked: () => ensureAllSourcesLoaded(force: true),
+        );
+        if (!mounted) return;
+      }
       await maybeShowCommunityFollowGate(context);
       if (mounted) await maybeShowAnnouncement(context);
     });

@@ -242,6 +242,7 @@ class _DownloadsScreenState extends State<DownloadsScreen>
     // release (onCommit).
     int parallel = prefs.parallelDownloads;
     int connections = prefs.connectionsPerDownload;
+    bool downloadInBackground = prefs.downloadInBackground;
     showModalBottomSheet<void>(
       context: context,
       backgroundColor: AppColors.surface,
@@ -340,6 +341,20 @@ class _DownloadsScreenState extends State<DownloadsScreen>
                   max: DownloadPrefs.connectionsMax,
                   onChanged: (n) => connections = n,
                   onCommit: (n) => prefs.setConnectionsPerDownload(n),
+                ),
+                SwitchListTile.adaptive(
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 20),
+                  activeThumbColor: AppColors.accent,
+                  title: Text('Download in background', style: AppText.headline),
+                  subtitle: Text(
+                    'Keep downloading when the app is in the background',
+                    style: AppText.caption,
+                  ),
+                  value: downloadInBackground,
+                  onChanged: (v) async {
+                    setSheet(() => downloadInBackground = v);
+                    await prefs.setDownloadInBackground(v);
+                  },
                 ),
                 const SizedBox(height: 12),
               ],

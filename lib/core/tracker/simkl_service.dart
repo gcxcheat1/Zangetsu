@@ -80,7 +80,7 @@ class SimklService extends ChangeNotifier implements Tracker {
   @override
   Future<bool> connect() async {
     final url = Uri.parse(
-      'https://simkl.com/oauth/authorize?response_type=code'
+      'https://simkl.com/oauth2/authorize?response_type=code'
       '&client_id=${Environment.simklClientId}'
       '&redirect_uri=${Uri.encodeComponent(Environment.simklRedirectUri)}',
     );
