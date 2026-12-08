@@ -52,7 +52,7 @@ class DownloadManager extends ChangeNotifier with WidgetsBindingObserver {
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.paused) {
       if (_downloadPrefs.downloadInBackground) return;
-      for (final rec in records) {
+      for (final rec in all) {
         if (rec.status == DownloadStatus.downloading) {
           _bgPausedIds.add(rec.id);
           unawaited(pause(rec));
@@ -72,7 +72,7 @@ class DownloadManager extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   DownloadRecord? _recordForId(String id) {
-    for (final r in records) {
+    for (final r in all) {
       if (r.id == id) return r;
     }
     return null;

@@ -1250,6 +1250,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
         if (mounted) setState(() {});
       },
     ),
+    _SettingsEntry(
+      section: SettingsSection.advanced,
+      icon: Icons.bug_report_outlined,
+      title: 'Export crash logs',
+      subtitle: 'Save or share diagnostic and crash logs',
+      keywords: 'crash log export debug diagnostic bug report share',
+      onTap: _shareLogs,
+    ),
     // About — a single destination holding the app info, contributors,
     // social links, updates, beta toggle and support (so the section opens
     // straight to it — no nested "About" sub-page).
