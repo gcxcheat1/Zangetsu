@@ -64,13 +64,13 @@ class Environment {
   static const String trackerRedirectScheme = 'zangetsu';
 
   // AniList — implicit grant (token in URL fragment, 1-year, no secret).
-  static const String anilistClientId = '43052';
+  static const String anilistClientId = '59380';
   static const String anilistRedirectHost = 'anilist-auth';
   static String get anilistRedirectUri =>
       '$trackerRedirectScheme://$anilistRedirectHost';
 
   // MyAnimeList — OAuth2 PKCE (plain), no client secret.
-  static const String malClientId = 'ac006943589381143c4c4e54eac93a89';
+  static const String malClientId = '757f44db5ead8049b6a3d4d8b0970434';
   static const String malRedirectHost = 'mal-auth';
   static String get malRedirectUri =>
       '$trackerRedirectScheme://$malRedirectHost';
@@ -84,9 +84,9 @@ class Environment {
 
   // Simkl — OAuth2 authorization-code (needs the secret to exchange the code).
   static const String simklClientId =
-      '8b847b09206ccdb0b3de4cc1293d6dd7d355821f5c179c57315da8ba9030eb53';
+      '56e3b371d6a085d29be7bc14aecffcbdeabbc453f201c074219a3fb1a262bd9b';
   static const String simklClientSecret =
-      '34ba8e5ac7c8a5c27926dfdf78205e5b913de9928361cb5a243558239298c96d';
+      'simkl_cs_yBoczIPAucqp0CLMqyMEpIgU2OBw3swZ62';
   static const String simklRedirectHost = 'simkl-auth';
   static String get simklRedirectUri =>
       '$trackerRedirectScheme://$simklRedirectHost';
@@ -103,7 +103,7 @@ class Environment {
   // (the `.org` host; `api.mangabaka.org/.well-known/*` is 404). MangaBaka's
   // own API docs mention neither OAuth nor tokens, so prefer the discovery
   // document over the docs if they ever disagree.
-  static const String mangabakaClientId = 'EkBIEASsBsfRvPKGevUZIcRLSdubVHPK';
+  static const String mangabakaClientId = 'KCPuKzETFHWRugxvpYeidMCyMsgbTCqh';
   static const String mangabakaRedirectHost = 'mangabaka-auth';
   static String get mangabakaRedirectUri =>
       '$trackerRedirectScheme://$mangabakaRedirectHost';
