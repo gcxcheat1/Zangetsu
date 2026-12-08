@@ -867,8 +867,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           : connectedCount == 1
           ? '1 tracker connected'
           : '$connectedCount trackers connected',
-      keywords:
-          'anilist myanimelist mal simkl mangabaka discord tracker rich presence',
+      keywords: 'anilist myanimelist mal simkl mangabaka tracker',
       onTap: () async {
         await _push(ConnectedServicesScreen(isTv: _isTv));
         if (mounted) setState(() {});

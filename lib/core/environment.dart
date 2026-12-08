@@ -78,7 +78,7 @@ class Environment {
   // Simkl wants these on EVERY request (url params + a real User-Agent), or
   // the call is invisible in their debug log and they can't help when
   // something breaks. See https://api.simkl.org/conventions/headers.
-  static const String simklAppName = 'zangetsu';
+  static const String simklAppName = 'akatsuki';
   static const String simklApiHost = 'api.simkl.com';
   static const String simklDataHost = 'data.simkl.in';
 

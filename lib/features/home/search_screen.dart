@@ -1229,7 +1229,8 @@ class _SearchViewState extends State<_SearchView>
           p.currentSourceOnly != c.currentSourceOnly ||
           p.switchedSourceId != c.switchedSourceId,
       builder: (context, state) {
-        final fixedSourceId = context.read<SearchBloc>().pinnedSourceId;
+        final bloc = context.read<SearchBloc>();
+        final fixedSourceId = bloc.pinnedSourceId;
         final currentOnly = fixedSourceId != null || state.currentSourceOnly;
         return BlocBuilder<ActiveSourceCubit, String>(
           builder: (context, activeId) {
@@ -1240,7 +1241,7 @@ class _SearchViewState extends State<_SearchView>
                 : context.l10n.allSources;
             return GestureDetector(
               behavior: HitTestBehavior.opaque,
-              onTap: fixedSourceId == null
+              onTap: bloc.fixedSourceId == null
                   ? () => _openSourcePicker(context)
                   : () => _openPinnedSourcePicker(context),
               child: Container(
@@ -1337,11 +1338,25 @@ class _SearchViewState extends State<_SearchView>
               Flexible(
                 child: ListView.separated(
                   shrinkWrap: true,
-                  itemCount: sources.length,
+                  itemCount: sources.length + 1,
                   separatorBuilder: (_, _) =>
                       const Divider(height: 1, color: AppColors.hairline),
                   itemBuilder: (context, i) {
-                    final s = sources[i];
+                    if (i == 0) {
+                      return _sourcePickerRow(
+                        label: context.l10n.allSources,
+                        selected: current == null,
+                        onTap: () {
+                          Navigator.pop(ctx);
+                          if (current == null) return;
+                          bloc.add(const SearchPinnedSourceChanged(kAllSources));
+                          if (widget.scope != SearchScope.library) {
+                            bloc.add(const SearchStarted());
+                          }
+                        },
+                      );
+                    }
+                    final s = sources[i - 1];
                     return _sourcePickerRow(
                       label: s.name,
                       selected: s.id == current,

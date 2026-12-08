@@ -141,7 +141,9 @@ class SearchBloc extends Bloc<SearchEvent, SearchState> {
   /// The source a pinned search queries now: the one picked on the search
   /// page ([SearchState.switchedSourceId]) or else [fixedSourceId]. Null for
   /// an unpinned search.
-  String? get pinnedSourceId => state.switchedSourceId ?? fixedSourceId;
+  String? get pinnedSourceId => state.switchedSourceId == kAllSources
+      ? null
+      : (state.switchedSourceId ?? fixedSourceId);
 
   /// Sources a pinned search can switch to: installed sources for the
   /// current content mode (or [forceMode]), the same list Home's Source
@@ -1066,9 +1068,14 @@ class SearchBloc extends Bloc<SearchEvent, SearchState> {
     SearchPinnedSourceChanged event,
     Emitter<SearchState> emit,
   ) async {
-    if (fixedSourceId == null || event.sourceId == pinnedSourceId) return;
-    // The pinned source itself (Stremio included) is always a way back.
-    if (event.sourceId != fixedSourceId &&
+    if (fixedSourceId == null) return;
+    if (event.sourceId == kAllSources && pinnedSourceId == null) return;
+    if (event.sourceId != kAllSources && event.sourceId == pinnedSourceId) {
+      return;
+    }
+    // The pinned source itself (Stremio included) and kAllSources are always allowed.
+    if (event.sourceId != kAllSources &&
+        event.sourceId != fixedSourceId &&
         !switchableSources().any((s) => s.id == event.sourceId)) {
       return;
     }
@@ -1079,6 +1086,7 @@ class SearchBloc extends Bloc<SearchEvent, SearchState> {
     emit(
       state.copyWith(
         switchedSourceId: event.sourceId,
+        currentSourceOnly: event.sourceId != kAllSources,
         status: SearchStatus.idle,
         groups: const [],
         respondedSources: const {},

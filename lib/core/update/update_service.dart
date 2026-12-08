@@ -45,7 +45,7 @@ class UpdateInfo {
 /// the latest tag to the running build, downloads the matching APK and hands it
 /// to the Android package installer. The repo is public, so no token is needed.
 class UpdateService {
-  static const String _repo = 'Spyou/Zangetsu';
+  static const String _repo = 'gcxcheat1/Zangetsu';
   // GitHub first, Codeberg as a backup if GitHub is unreachable. Both return
   // the same release JSON shape (Forgejo mirrors GitHub's API).
   static const List<String> _latestUrls = [

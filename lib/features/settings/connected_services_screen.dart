@@ -2,8 +2,6 @@ import 'package:flutter/material.dart';
 
 import '../../core/anilist/anilist_service.dart';
 import '../../core/di/injector.dart';
-import '../../core/discord/discord_rpc.dart';
-import '../../core/platform/apple_tv.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text.dart';
 import '../../core/tracker/mal_service.dart';
@@ -13,7 +11,6 @@ import '../../core/tracker/tracker.dart';
 import '../../core/ui/settings_widgets.dart';
 import '../../l10n/l10n.dart';
 import '../../l10n/ui_strings.dart';
-import 'discord_settings_screen.dart';
 import 'tracker_settings_screen.dart';
 
 typedef _TrackerRow = ({String id, String name, Tracker tracker});
@@ -112,10 +109,6 @@ class _ConnectedServicesScreenState extends State<ConnectedServicesScreen> {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final trackers = _trackerRows();
-    final discord = sl.isRegistered<DiscordRpc>() ? sl<DiscordRpc>() : null;
-    final discordStatus = discord != null && discord.loggedIn && discord.enabled
-        ? l10n.on
-        : l10n.off;
     return Scaffold(
       backgroundColor: AppColors.bg,
       appBar: settingsAppBar(
@@ -136,29 +129,6 @@ class _ConnectedServicesScreenState extends State<ConnectedServicesScreen> {
                     _trackerTile(trackers[i], autofocus: widget.isTv && i == 0),
                 ],
               ),
-              if (discord != null && (!widget.isTv || !isAppleTv)) ...[
-                const SettingsSectionLabel('Activity sharing'),
-                SettingsCard(
-                  radius: 26,
-                  children: [
-                    SettingsTile(
-                      icon: Icons.gamepad_outlined,
-                      leading: _serviceLogo('discord'),
-                      title: l10n.discord,
-                      subtitle: 'Show what you’re watching on Discord',
-                      subtitleMaxLines: 2,
-                      semanticLabel: '${l10n.discord}, $discordStatus',
-                      trailing: Text(
-                        discordStatus,
-                        style: AppText.caption.copyWith(
-                          color: AppColors.textSecondary,
-                        ),
-                      ),
-                      onTap: () => _open(const DiscordSettingsScreen()),
-                    ),
-                  ],
-                ),
-              ],
               if (widget.isTv)
                 Padding(
                   padding: const EdgeInsets.fromLTRB(28, 18, 20, 0),
