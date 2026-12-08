@@ -228,53 +228,64 @@ class _SeekRowState extends State<PlayerSeekBar>
                               final bufferedFrac = totalMs > 0
                                   ? (bufMs / totalMs).clamp(0.0, 1.0)
                                   : 0.0;
-                              return AnimatedBuilder(
-                                animation: _waveCtrl,
-                                builder: (context, child) => SliderTheme(
-                                  data: SliderTheme.of(context).copyWith(
-                                    activeTrackColor: AppColors.accent,
-                                    inactiveTrackColor: Colors.white24,
-                                    trackShape: _BufferedSliderTrackShape(
-                                      buffered: bufferedFrac,
-                                      bufferedColor: Colors.white.withValues(
-                                        alpha: 0.55,
-                                      ),
-                                      wavePhase: _waveCtrl.value * 2 * math.pi,
-                                      waveAmplitude:
-                                          widget.controller.player.state.playing
-                                          ? 2.4
-                                          : 0.0,
-                                      marks: [
-                                        if (totalMs > 0 &&
-                                            sl<PlaybackPrefs>().skipIntro)
-                                          for (final iv
-                                              in widget
-                                                  .controller
-                                                  .currentSkips) ...[
-                                            (iv.start.inMilliseconds / totalMs)
-                                                .clamp(0.0, 1.0),
-                                            (iv.end.inMilliseconds / totalMs)
-                                                .clamp(0.0, 1.0),
+                              return RepaintBoundary(
+                                child: AnimatedBuilder(
+                                  animation: _waveCtrl,
+                                  builder: (context, child) {
+                                    final playing =
+                                        widget.controller.player.state.playing;
+                                    if (playing && !_waveCtrl.isAnimating) {
+                                      _waveCtrl.repeat();
+                                    } else if (!playing &&
+                                        _waveCtrl.isAnimating) {
+                                      _waveCtrl.stop();
+                                    }
+                                    return SliderTheme(
+                                      data: SliderTheme.of(context).copyWith(
+                                        activeTrackColor: AppColors.accent,
+                                        inactiveTrackColor: Colors.white24,
+                                        trackShape: _BufferedSliderTrackShape(
+                                          buffered: bufferedFrac,
+                                          bufferedColor: Colors.white.withValues(
+                                            alpha: 0.55,
+                                          ),
+                                          wavePhase:
+                                              _waveCtrl.value * 2 * math.pi,
+                                          waveAmplitude: playing ? 4.2 : 0.0,
+                                          marks: [
+                                            if (totalMs > 0 &&
+                                                sl<PlaybackPrefs>().skipIntro)
+                                              for (final iv
+                                                  in widget
+                                                      .controller
+                                                      .currentSkips) ...[
+                                                (iv.start.inMilliseconds /
+                                                        totalMs)
+                                                    .clamp(0.0, 1.0),
+                                                (iv.end.inMilliseconds /
+                                                        totalMs)
+                                                    .clamp(0.0, 1.0),
+                                              ],
                                           ],
-                                      ],
-                                    ),
-                                    thumbColor: Colors.white,
-                                    overlayColor: AppColors.accentSoft,
-                                    trackHeight: 6,
-                                    // Thumb grows while scrubbing (YouTube-style).
-                                    thumbShape: RoundSliderThumbShape(
-                                      enabledThumbRadius: _dragMs != null
-                                          ? 11
-                                          : 7,
-                                    ),
-                                    overlayShape:
-                                        const RoundSliderOverlayShape(
-                                          overlayRadius: 18,
                                         ),
-                                  ),
-                                  child: child!,
-                                ),
-                                child: Slider(
+                                        thumbColor: Colors.white,
+                                        overlayColor: AppColors.accentSoft,
+                                        trackHeight: 5,
+                                        // Thumb grows while scrubbing (YouTube-style).
+                                        thumbShape: RoundSliderThumbShape(
+                                          enabledThumbRadius: _dragMs != null
+                                              ? 11
+                                              : 7,
+                                        ),
+                                        overlayShape:
+                                            const RoundSliderOverlayShape(
+                                              overlayRadius: 18,
+                                            ),
+                                      ),
+                                      child: child!,
+                                    );
+                                  },
+                                  child: Slider(
                                   min: 0,
                                   max: max,
                                   value: value,
@@ -315,6 +326,7 @@ class _SeekRowState extends State<PlayerSeekBar>
                                           _warmPreview(position);
                                           widget.onInteract();
                                         },
+                                  ),
                                 ),
                               );
                             },
@@ -408,43 +420,54 @@ class _BufferedSliderTrackShape extends SliderTrackShape
       );
     }
 
-    // 3. Played (up to the thumb) — animated wavy line while playing.
+    // 3. Played (up to the thumb) — base line + layered dual-wave ribbon.
     final activeRight = thumbCenter.dx.clamp(rect.left, rect.right);
-    final activePaint = Paint()
-      ..color = sliderTheme.activeTrackColor ?? AppColors.accent;
-    if (waveAmplitude > 0.05 && activeRight - rect.left > 6) {
-      final path = Path();
-      final cy = rect.center.dy;
-      const step = 3.0;
-      const freq = 0.14;
-      path.moveTo(
-        rect.left,
-        cy + math.sin(-wavePhase) * waveAmplitude,
-      );
-      for (var x = rect.left + step; x <= activeRight; x += step) {
-        final y = cy + math.sin((x - rect.left) * freq - wavePhase) * waveAmplitude;
-        path.lineTo(x, y);
-      }
-      path.lineTo(
-        activeRight,
-        cy + math.sin((activeRight - rect.left) * freq - wavePhase) * waveAmplitude,
-      );
-      canvas.drawPath(
-        path,
-        activePaint
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = rect.height
-          ..strokeCap = StrokeCap.round
-          ..strokeJoin = StrokeJoin.round,
-      );
-    } else {
+    final baseColor = sliderTheme.activeTrackColor ?? AppColors.accent;
+    final softAccent = Color.lerp(baseColor, Colors.white, 0.35)!;
+    if (activeRight > rect.left) {
       canvas.drawRRect(
         RRect.fromRectAndRadius(
           Rect.fromLTRB(rect.left, rect.top, activeRight, rect.bottom),
           radius,
         ),
-        activePaint,
+        Paint()..color = softAccent,
       );
+      if (waveAmplitude > 0.05 && activeRight - rect.left > 10) {
+        final cy = rect.center.dy;
+        const step = 3.0;
+        const freq = 0.055;
+        Path wavePath(double phaseOffset, double amp) {
+          final path = Path()..moveTo(rect.left, cy);
+          for (var x = rect.left + step; x < activeRight; x += step) {
+            final dist = x - rect.left;
+            final env = (dist / 12.0).clamp(0.0, 1.0) *
+                ((activeRight - x) / 12.0).clamp(0.0, 1.0);
+            final y = cy - math.sin(dist * freq - phaseOffset).abs() * amp * env;
+            path.lineTo(x, y);
+          }
+          path.lineTo(activeRight, cy);
+          return path;
+        }
+
+        canvas.drawPath(
+          wavePath(wavePhase + 1.8, waveAmplitude * 0.85),
+          Paint()
+            ..color = softAccent.withValues(alpha: 0.42)
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 2.0
+            ..strokeCap = StrokeCap.round
+            ..strokeJoin = StrokeJoin.round,
+        );
+        canvas.drawPath(
+          wavePath(wavePhase, waveAmplitude),
+          Paint()
+            ..color = Color.lerp(softAccent, Colors.white, 0.32)!
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 2.4
+            ..strokeCap = StrokeCap.round
+            ..strokeJoin = StrokeJoin.round,
+        );
+      }
     }
 
     // 4. Chapter / skip markers (AniSkip OP/ED boundaries) — small notches

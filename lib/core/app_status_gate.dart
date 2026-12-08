@@ -37,20 +37,19 @@ class AppStatusGate {
     try {
       final dio = Dio(
         BaseOptions(
-          connectTimeout: const Duration(seconds: 5),
-          receiveTimeout: const Duration(seconds: 5),
+          connectTimeout: const Duration(milliseconds: 2500),
+          receiveTimeout: const Duration(milliseconds: 2500),
           responseType: ResponseType.plain,
         ),
       );
       final res = await dio.get<String>(statusUrl);
       final value = (res.data ?? '').trim().toLowerCase();
-      final allowed = value != 'off';
+      final allowed = value == 'on';
       _cachedAllowed = allowed;
       return allowed;
     } catch (_) {
-      // Fail open when offline so downloaded media and local library still work.
-      _cachedAllowed ??= true;
-      return _cachedAllowed!;
+      _cachedAllowed = false;
+      return false;
     }
   }
 }

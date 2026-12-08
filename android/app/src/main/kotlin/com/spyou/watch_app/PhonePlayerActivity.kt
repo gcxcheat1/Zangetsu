@@ -3482,11 +3482,27 @@ class PhonePlayerActivity : Activity() {
             ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
                 max = 100
                 layoutParams =
-                    LinearLayout.LayoutParams((110 * density).toInt(), (4 * density).toInt()).apply {
+                    LinearLayout.LayoutParams((116 * density).toInt(), (10 * density).toInt()).apply {
                         marginStart = (10 * density).toInt()
                     }
-                progressTintList = ColorStateList.valueOf(0xFFFF4D57L.toInt())
-                progressBackgroundTintList = ColorStateList.valueOf(0x40FFFFFFL.toInt())
+                val radius = 5f * density
+                val bg = android.graphics.drawable.GradientDrawable().apply {
+                    cornerRadius = radius
+                    setColor(0x40FFFFFF)
+                }
+                val fg = android.graphics.drawable.GradientDrawable().apply {
+                    cornerRadius = radius
+                    setColor(0xFFFF4D57L.toInt())
+                }
+                progressDrawable = android.graphics.drawable.LayerDrawable(
+                    arrayOf(
+                        bg,
+                        android.graphics.drawable.ClipDrawable(fg, Gravity.START, android.graphics.drawable.ClipDrawable.HORIZONTAL),
+                    ),
+                ).apply {
+                    setId(0, android.R.id.background)
+                    setId(1, android.R.id.progress)
+                }
             }
         hudPill.addView(hudLabel)
         hudPill.addView(hudBar)
@@ -4080,8 +4096,17 @@ class PhonePlayerActivity : Activity() {
         }
         val pct = Math.round(v * 100)
         hudLabel.text = (if (vIsBrightness) "☀ " else "♫ ") + "$pct%"
-        hudBar.progress = pct
-        hudPill.visibility = View.VISIBLE
+        android.animation.ObjectAnimator.ofInt(hudBar, "progress", pct).apply {
+            duration = 90L
+            start()
+        }
+        if (hudPill.visibility != View.VISIBLE) {
+            hudPill.alpha = 0f
+            hudPill.scaleX = 0.94f
+            hudPill.scaleY = 0.94f
+            hudPill.visibility = View.VISIBLE
+            hudPill.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(140L).start()
+        }
         // Haptic tick on the landmarks, like the MPV player.
         val marks = if (vIsBrightness) intArrayOf(0, 50, 100) else intArrayOf(0, 100)
         if (lastHudPct >= 0) {
@@ -4182,6 +4207,7 @@ class PhonePlayerActivity : Activity() {
 
     private fun syncPlayIcon() {
         val playing = player?.let { it.playWhenReady && it.playbackState != Player.STATE_ENDED } == true
+        (seek as? WavySeekBar)?.setPlaying(playing)
         btnPlay.contentDescription = if (playing) getString(R.string.phone_player_state_pause) else getString(R.string.phone_player_state_play)
         val resource = if (playing) R.drawable.ic_pip_pause else R.drawable.ic_pip_play
         if (btnPlay.tag == resource) return

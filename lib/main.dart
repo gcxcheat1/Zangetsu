@@ -15,6 +15,7 @@ import 'package:package_info_plus/package_info_plus.dart';
 import 'core/analytics/analytics.dart';
 import 'core/app_config.dart';
 import 'core/app_mode.dart';
+import 'core/app_status_gate.dart';
 import 'core/boot_network.dart';
 import 'core/di/injector.dart';
 import 'core/ui/splash_style.dart';
@@ -534,6 +535,7 @@ class _WatchAppState extends State<WatchApp> with WidgetsBindingObserver {
   /// stream in WHILE the splash plays — Home appears already populated. Holds
   /// the splash for a minimum so the intro animation reads even on fast boots.
   Future<void> _run() async {
+    unawaited(AppStatusGate.check());
     final start = DateTime.now();
     // Boot-gate offline hint expires after a couple of minutes: the launch
     // lock check happens seconds after boot, while later checks (profile

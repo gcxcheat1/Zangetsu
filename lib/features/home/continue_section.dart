@@ -234,6 +234,11 @@ class ContinueWatchingRow extends StatelessWidget {
                 surface: CustomPosterSurface.continueWatching,
                 shape: 'landscape',
               );
+              final remaining = e.duration - e.position;
+              final mins = remaining.inMinutes;
+              final badge = e.duration > Duration.zero && remaining > Duration.zero
+                  ? (mins <= 0 ? '<1m left' : '${mins}m left')
+                  : null;
               return ContinueCard(
                 title: e.showTitle,
                 // Prefer the landscape episode thumbnail; fall back to the
@@ -245,6 +250,7 @@ class ContinueWatchingRow extends StatelessWidget {
                 headers: e.coverHeaders,
                 progress: e.progress,
                 cellWidth: 190,
+                badge: badge,
                 subtitle: e.episodeNumber != null
                     ? 'Episode ${e.episodeNumber!.toInt()}'
                     : null,

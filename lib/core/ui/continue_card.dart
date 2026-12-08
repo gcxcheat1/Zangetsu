@@ -22,6 +22,7 @@ class ContinueCard extends StatefulWidget {
     this.headers,
     required this.progress,
     this.subtitle,
+    this.badge,
     this.onTap,
     this.onLongPress,
     this.cellWidth = 140,
@@ -40,6 +41,7 @@ class ContinueCard extends StatefulWidget {
   final double progress;
 
   final String? subtitle;
+  final String? badge;
   final VoidCallback? onTap;
   final VoidCallback? onLongPress;
   final double cellWidth;
@@ -163,6 +165,35 @@ class _ContinueCardState extends State<ContinueCard> {
                 // Custom artwork often carries its own text. Hide our labels
                 // (and the scrim behind them) so nothing overlaps the art.
                 if (!hideLabels) ...[
+                  if (widget.badge != null && widget.badge!.isNotEmpty)
+                    Positioned(
+                      top: 8,
+                      left: 8,
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          color: Color.alphaBlend(
+                            Colors.white.withValues(alpha: 0.72),
+                            AppColors.accent,
+                          ),
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 9,
+                            vertical: 3.5,
+                          ),
+                          child: Text(
+                            widget.badge!,
+                            style: AppText.caption.copyWith(
+                              color: Colors.black87,
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
+                              height: 1.1,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
                   // ── Bottom scrim so the title/episode stay legible ────────
                   const DecoratedBox(
                     decoration: BoxDecoration(
@@ -200,8 +231,12 @@ class _ContinueCardState extends State<ContinueCard> {
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: AppText.caption.copyWith(
-                              color: Colors.white.withValues(alpha: 0.75),
-                              fontSize: 11,
+                              color: Color.alphaBlend(
+                                Colors.white.withValues(alpha: 0.52),
+                                AppColors.accent,
+                              ),
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w600,
                             ),
                           ),
                         ],

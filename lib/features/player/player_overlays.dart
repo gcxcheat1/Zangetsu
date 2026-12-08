@@ -61,7 +61,7 @@ class _AdjustHud extends StatelessWidget {
             // Vertical fill track (bottom-anchored) with smooth spring fill +
             // subtle animated glow.
             SizedBox(
-              width: 8,
+              width: 12,
               height: 118,
               child: Stack(
                 children: [
@@ -69,23 +69,23 @@ class _AdjustHud extends StatelessWidget {
                     child: DecoratedBox(
                       decoration: BoxDecoration(
                         color: Colors.white.withValues(alpha: 0.22),
-                        borderRadius: BorderRadius.circular(4),
+                        borderRadius: BorderRadius.circular(6),
                       ),
                     ),
                   ),
                   Align(
                     alignment: Alignment.bottomCenter,
                     child: AnimatedFractionallySizedBox(
-                      duration: const Duration(milliseconds: 160),
+                      duration: const Duration(milliseconds: 180),
                       curve: Curves.easeOutCubic,
                       heightFactor: fill,
                       widthFactor: 1,
                       child: AnimatedContainer(
-                        duration: const Duration(milliseconds: 160),
+                        duration: const Duration(milliseconds: 180),
                         curve: Curves.easeOutCubic,
                         decoration: BoxDecoration(
                           color: fillColor,
-                          borderRadius: BorderRadius.circular(4),
+                          borderRadius: BorderRadius.circular(6),
                           boxShadow: [
                             if (fill > 0.02)
                               BoxShadow(
