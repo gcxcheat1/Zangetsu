@@ -2147,11 +2147,15 @@ class _SearchViewState extends State<_SearchView>
       return _noResults(state);
     }
 
+    final displayGroups = _splitMovieSeriesGroups(groups);
+
     // A single-source view reads best as the dense flat grid rather than one
     // lonely section: either an explicit chip selection, or only one source
-    // returned and nothing else is still streaming in.
+    // returned and nothing else is still streaming in. When a source returns
+    // both Movies and Series, keep them in separate horizontal rows instead.
     final singleSource =
         !_stremioSearch &&
+        displayGroups.length == 1 &&
         (state.sourceFilter != kAllSources ||
             (groups.length == 1 && !stillLoading));
     final layout = _searchPrefs.layout;
@@ -2165,7 +2169,7 @@ class _SearchViewState extends State<_SearchView>
 
     if (_stremioSearch) {
       final addons = <String, List<SourceResultGroup>>{};
-      for (final group in groups) {
+      for (final group in displayGroups) {
         addons.putIfAbsent(group.sourceId, () => []).add(group);
       }
       final showAddonName = state.sourceFilter == kAllSources;
@@ -2193,7 +2197,7 @@ class _SearchViewState extends State<_SearchView>
     }
 
     final sections = <Widget>[
-      for (final g in groups)
+      for (final g in displayGroups)
         if (_stremioSearch || layout == SearchLayout.horizontal)
           _sourceRow(g, cellW)
         else
@@ -2325,6 +2329,41 @@ class _SearchViewState extends State<_SearchView>
         ),
       ),
     );
+  }
+
+  List<SourceResultGroup> _splitMovieSeriesGroups(
+    List<SourceResultGroup> groups,
+  ) {
+    final out = <SourceResultGroup>[];
+    for (final g in groups) {
+      final movies = g.items
+          .where((m) => m.type == ProviderType.movie)
+          .toList(growable: false);
+      final series = g.items
+          .where((m) => m.type != ProviderType.movie)
+          .toList(growable: false);
+      if (movies.isNotEmpty && series.isNotEmpty) {
+        out.add(
+          SourceResultGroup(
+            sourceId: g.sourceId,
+            sourceName: '${g.sourceName} · Movies',
+            items: movies,
+            addonName: g.addonName,
+          ),
+        );
+        out.add(
+          SourceResultGroup(
+            sourceId: g.sourceId,
+            sourceName: '${g.sourceName} · Series',
+            items: series,
+            addonName: g.addonName,
+          ),
+        );
+      } else {
+        out.add(g);
+      }
+    }
+    return out;
   }
 
   /// Horizontal (CloudStream-style) poster row for one source. Capped to

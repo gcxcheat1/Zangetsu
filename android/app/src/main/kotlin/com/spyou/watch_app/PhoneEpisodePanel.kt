@@ -51,8 +51,22 @@ internal class PhoneEpisodePanel(
     init {
         val panel = column().apply {
             isFocusableInTouchMode = true
-            background = shape(0xF21C1C22.toInt(), 20, leftOnly = true)
+            background = GradientDrawable().apply {
+                setColor(0xF21C1C22.toInt())
+                val r = dp(20).toFloat()
+                cornerRadii = floatArrayOf(r, r, r, r, 0f, 0f, 0f, 0f)
+            }
         }
+        panel.addView(
+            View(context).apply {
+                background = shape(0x50FFFFFF, 2)
+            },
+            LinearLayout.LayoutParams(dp(36), dp(4)).apply {
+                gravity = Gravity.CENTER_HORIZONTAL
+                topMargin = dp(10)
+                bottomMargin = dp(4)
+            },
+        )
         val header = LinearLayout(context).apply {
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(14), dp(5), dp(4), dp(3))
@@ -131,12 +145,11 @@ internal class PhoneEpisodePanel(
         panel.requestFocus()
         window?.apply {
             setBackgroundDrawableResource(android.R.color.transparent)
-            setGravity(Gravity.RIGHT)
+            setGravity(Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL)
             addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
             setDimAmount(0.54f)
             setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN or
                 WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
-            setWindowAnimations(R.style.PhoneEpisodePanelAnimation)
         }
         refresh()
         list.setSelectionFromTop((shown.indexOfFirst { it.index == currentIndex } - 1).coerceAtLeast(0), 0)
@@ -144,8 +157,10 @@ internal class PhoneEpisodePanel(
 
     override fun onStart() {
         super.onStart()
-        val width = context.resources.displayMetrics.widthPixels
-        window?.setLayout((width * 0.33f).toInt().coerceIn(dp(250), dp(360)).coerceAtMost(width), -1)
+        val dm = context.resources.displayMetrics
+        val w = dm.widthPixels.coerceAtMost(dp(560))
+        val h = (dm.heightPixels * 0.72f).toInt().coerceAtLeast(dp(320))
+        window?.setLayout(w, h)
     }
 
     override fun onStop() {

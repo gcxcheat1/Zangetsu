@@ -203,12 +203,6 @@ class _PlayerControlsScreenState extends State<PlayerControlsScreen> {
                       size: 16,
                       color: Colors.white,
                     ),
-                    const SizedBox(width: 8),
-                    const Icon(
-                      Icons.settings_rounded,
-                      size: 16,
-                      color: Colors.white,
-                    ),
                   ],
                 ),
                 const Spacer(),

@@ -3461,45 +3461,89 @@ class PhonePlayerActivity : Activity() {
             Gravity.TOP or Gravity.CENTER_HORIZONTAL,
         ).apply { topMargin = dp(16) })
 
+        val accentColor = intent.getIntExtra(
+            PhonePlayerIntent.EXTRA_ACCENT,
+            getColor(R.color.phone_player_accent),
+        )
+        seek.progressTintList = ColorStateList.valueOf(accentColor)
+
         hudPill =
             LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-                background = pill()
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER_HORIZONTAL
+                background = android.graphics.drawable.GradientDrawable().apply {
+                    cornerRadius = 22f * density
+                    setColor(0x73000000)
+                }
                 setPadding(
+                    (12 * density).toInt(),
                     (14 * density).toInt(),
-                    (10 * density).toInt(),
+                    (12 * density).toInt(),
                     (14 * density).toInt(),
-                    (10 * density).toInt(),
                 )
                 visibility = View.GONE
             }
         hudLabel =
             TextView(this).apply {
-                setTextColor(0xFFF9F4F5L.toInt())
-                textSize = 13f
-                typeface = android.graphics.Typeface.MONOSPACE
-                minWidth = (64 * density).toInt()
+                setTextColor(Color.WHITE)
+                textSize = 12.5f
+                typeface = android.graphics.Typeface.create(
+                    android.graphics.Typeface.DEFAULT,
+                    android.graphics.Typeface.BOLD,
+                )
+                gravity = Gravity.CENTER
             }
         hudBar =
             ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
-                max = 100
+                max = 1000
                 layoutParams =
-                    LinearLayout.LayoutParams((110 * density).toInt(), (4 * density).toInt()).apply {
-                        marginStart = (10 * density).toInt()
+                    LinearLayout.LayoutParams((14 * density).toInt(), (122 * density).toInt()).apply {
+                        topMargin = (10 * density).toInt()
+                        bottomMargin = (10 * density).toInt()
                     }
-                progressTintList = ColorStateList.valueOf(0xFFFF4D57L.toInt())
-                progressBackgroundTintList = ColorStateList.valueOf(0x40FFFFFFL.toInt())
+                val radius = 7f * density
+                val bg = android.graphics.drawable.GradientDrawable().apply {
+                    cornerRadius = radius
+                    setColor(0x33FFFFFF)
+                }
+                val fg = android.graphics.drawable.GradientDrawable().apply {
+                    cornerRadius = radius
+                    setColor(accentColor)
+                }
+                progressDrawable = android.graphics.drawable.LayerDrawable(
+                    arrayOf(
+                        bg,
+                        android.graphics.drawable.ClipDrawable(
+                            fg,
+                            Gravity.BOTTOM,
+                            android.graphics.drawable.ClipDrawable.VERTICAL,
+                        ),
+                    ),
+                ).apply {
+                    setId(0, android.R.id.background)
+                    setId(1, android.R.id.progress)
+                }
+            }
+        val hudIcon =
+            TextView(this).apply {
+                tag = "hud_icon"
+                setTextColor(Color.WHITE)
+                textSize = 15f
+                gravity = Gravity.CENTER
             }
         hudPill.addView(hudLabel)
         hudPill.addView(hudBar)
+        hudPill.addView(hudIcon)
         root.addView(
             hudPill,
             FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT,
-                Gravity.TOP or Gravity.CENTER_HORIZONTAL,
-            ).apply { topMargin = (72 * density).toInt() },
+                Gravity.CENTER_VERTICAL or Gravity.END,
+            ).apply {
+                marginStart = (24 * density).toInt()
+                marginEnd = (24 * density).toInt()
+            },
         )
 
         seekBubble =
@@ -4082,8 +4126,18 @@ class PhonePlayerActivity : Activity() {
             )
         }
         val pct = Math.round(v * 100)
-        hudLabel.text = (if (vIsBrightness) "☀ " else "♫ ") + "$pct%"
-        hudBar.progress = pct
+        hudLabel.text = "$pct%"
+        (hudPill.findViewWithTag<TextView>("hud_icon"))?.text =
+            if (vIsBrightness) "☀" else if (pct == 0) "🔇" else "🔊"
+        (hudPill.layoutParams as? FrameLayout.LayoutParams)?.let { lp ->
+            val targetGravity =
+                Gravity.CENTER_VERTICAL or (if (vIsBrightness) Gravity.END else Gravity.START)
+            if (lp.gravity != targetGravity) {
+                lp.gravity = targetGravity
+                hudPill.layoutParams = lp
+            }
+        }
+        hudBar.progress = Math.round(v * 1000f)
         hudPill.visibility = View.VISIBLE
         // Haptic tick on the landmarks, like the MPV player.
         val marks = if (vIsBrightness) intArrayOf(0, 50, 100) else intArrayOf(0, 100)

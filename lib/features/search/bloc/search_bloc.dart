@@ -324,9 +324,9 @@ class SearchBloc extends Bloc<SearchEvent, SearchState> {
       ),
     );
 
-    // Then fetch live title autocomplete (one fast call) and merge it in.
+    // Then fetch live title autocomplete immediately as the user types.
     final seq = ++_suggestSeq;
-    _suggestDebounce = Timer(const Duration(milliseconds: 250), () async {
+    _suggestDebounce = Timer(const Duration(milliseconds: 25), () async {
       final live = await _suggestions.suggest(trimmed);
       if (isClosed || seq != _suggestSeq) return;
       add(SearchSuggestionsUpdated(_merge(historyMatches, live)));

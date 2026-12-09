@@ -433,6 +433,8 @@ class _ControlsOverlay extends StatelessWidget {
           'Picture-in-picture',
           onPip!,
         );
+      case 'settings':
+        return (Icons.settings_rounded, context.l10n.settingsTooltip, onSettings);
     }
     return null; // unknown id — a layout from a newer build
   }
@@ -662,14 +664,6 @@ class _ControlsOverlay extends StatelessWidget {
                     ),
                     tooltip: context.l10n.lockControls,
                     onPressed: onLock,
-                  ),
-                  IconButton(
-                    icon: const Icon(
-                      Icons.settings_rounded,
-                      color: Colors.white,
-                    ),
-                    tooltip: context.l10n.settingsTooltip,
-                    onPressed: onSettings,
                   ),
                   if (onChat != null)
                     IconButton(

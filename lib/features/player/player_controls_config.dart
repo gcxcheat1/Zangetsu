@@ -44,6 +44,7 @@ const List<PlayerControl> kPlayerControls = [
   PlayerControl('snapshot', 'Snapshot', Icons.photo_camera_rounded),
   PlayerControl('sleep', 'Sleep timer', Icons.bedtime_outlined),
   PlayerControl('pip', 'Picture-in-picture', Icons.picture_in_picture_alt_rounded),
+  PlayerControl('settings', 'Settings', Icons.settings_rounded),
 ];
 
 /// Where a control can be put.
@@ -89,9 +90,9 @@ class PlayerControlsConfig {
   /// The top bar shares its row with the show title, plus the fixed back,
   /// lock and settings buttons. Past five the title has no room left, so this
   /// is a hard cap rather than something to discover in the player.
-  static const int maxTop = 5;
+  static const int maxTop = 6;
 
-  static const List<String> defaultTop = ['cast', 'info'];
+  static const List<String> defaultTop = ['cast', 'info', 'settings'];
   static const List<String> defaultLeft = [
     'speed',
     'tracks',
