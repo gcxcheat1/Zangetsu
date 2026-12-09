@@ -3485,7 +3485,7 @@ class PhonePlayerActivity : Activity() {
             }
         hudLabel =
             TextView(this).apply {
-                setTextColor(Color.WHITE)
+                setTextColor(android.graphics.Color.WHITE)
                 textSize = 12.5f
                 typeface = android.graphics.Typeface.create(
                     android.graphics.Typeface.DEFAULT,
@@ -3527,7 +3527,7 @@ class PhonePlayerActivity : Activity() {
         val hudIcon =
             TextView(this).apply {
                 tag = "hud_icon"
-                setTextColor(Color.WHITE)
+                setTextColor(android.graphics.Color.WHITE)
                 textSize = 15f
                 gravity = Gravity.CENTER
             }

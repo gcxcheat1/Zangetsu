@@ -798,18 +798,21 @@ class _ControlsOverlay extends StatelessWidget {
                         WidgetsBinding.instance.addPostFrameCallback((_) {
                           if (d > Duration.zero) onDurationChanged(d);
                         });
-                        return PlayerSeekBar(
-                          controller: c,
-                          duration: d > Duration.zero ? d : duration,
-                          onInteract: onInteract,
-                          // MegaSkip — manual jump-forward, riding the timestamp's
-                          // line rather than a row of its own above it.
-                          trailing: megaSkipEnabled
-                              ? _MegaSkipPill(
-                                  seconds: megaSkipSeconds,
-                                  onTap: onMegaSkip,
-                                )
-                              : null,
+                        return TickerMode(
+                          enabled: visible,
+                          child: PlayerSeekBar(
+                            controller: c,
+                            duration: d > Duration.zero ? d : duration,
+                            onInteract: onInteract,
+                            // MegaSkip — manual jump-forward, riding the timestamp's
+                            // line rather than a row of its own above it.
+                            trailing: megaSkipEnabled
+                                ? _MegaSkipPill(
+                                    seconds: megaSkipSeconds,
+                                    onTap: onMegaSkip,
+                                  )
+                                : null,
+                          ),
                         );
                       },
                     ),
