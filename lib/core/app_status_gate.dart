@@ -34,23 +34,29 @@ class AppStatusGate {
   }
 
   static Future<bool> _fetchStatus() async {
-    try {
-      final dio = Dio(
-        BaseOptions(
-          connectTimeout: const Duration(milliseconds: 2500),
-          receiveTimeout: const Duration(milliseconds: 2500),
-          responseType: ResponseType.plain,
-        ),
-      );
-      final res = await dio.get<String>(statusUrl);
-      final value = (res.data ?? '').trim().toLowerCase();
-      final allowed = value == 'on';
-      _cachedAllowed = allowed;
-      return allowed;
-    } catch (_) {
-      _cachedAllowed = false;
-      return false;
+    final dio = Dio(
+      BaseOptions(
+        connectTimeout: const Duration(seconds: 4),
+        receiveTimeout: const Duration(seconds: 4),
+        responseType: ResponseType.plain,
+      ),
+    );
+    for (var attempt = 0; attempt < 2; attempt++) {
+      try {
+        final res = await dio.get<String>(statusUrl);
+        final value = (res.data ?? '').trim().toLowerCase();
+        final allowed = value == 'on';
+        _cachedAllowed = allowed;
+        return allowed;
+      } catch (_) {
+        if (attempt == 1) {
+          _cachedAllowed = false;
+          return false;
+        }
+      }
     }
+    _cachedAllowed = false;
+    return false;
   }
 }
 

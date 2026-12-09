@@ -58,40 +58,43 @@ class _AdjustHud extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 10),
-            // Vertical fill track (bottom-anchored) with smooth spring fill +
-            // subtle animated glow.
+            // Vertical fill track (bottom-anchored) — instant response (no lag)
+            // with sleek gradient pill & soft glow.
             SizedBox(
-              width: 12,
-              height: 118,
+              width: 14,
+              height: 122,
               child: Stack(
                 children: [
                   Positioned.fill(
                     child: DecoratedBox(
                       decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.22),
-                        borderRadius: BorderRadius.circular(6),
+                        color: Colors.white.withValues(alpha: 0.20),
+                        borderRadius: BorderRadius.circular(7),
                       ),
                     ),
                   ),
                   Align(
                     alignment: Alignment.bottomCenter,
-                    child: AnimatedFractionallySizedBox(
-                      duration: const Duration(milliseconds: 180),
-                      curve: Curves.easeOutCubic,
+                    child: FractionallySizedBox(
                       heightFactor: fill,
                       widthFactor: 1,
-                      child: AnimatedContainer(
-                        duration: const Duration(milliseconds: 180),
-                        curve: Curves.easeOutCubic,
+                      child: DecoratedBox(
                         decoration: BoxDecoration(
-                          color: fillColor,
-                          borderRadius: BorderRadius.circular(6),
+                          gradient: LinearGradient(
+                            begin: Alignment.bottomCenter,
+                            end: Alignment.topCenter,
+                            colors: [
+                              fillColor.withValues(alpha: 0.85),
+                              Color.lerp(fillColor, Colors.white, 0.25)!,
+                            ],
+                          ),
+                          borderRadius: BorderRadius.circular(7),
                           boxShadow: [
                             if (fill > 0.02)
                               BoxShadow(
-                                color: fillColor.withValues(alpha: 0.45),
-                                blurRadius: 8,
-                                spreadRadius: 0.5,
+                                color: fillColor.withValues(alpha: 0.50),
+                                blurRadius: 10,
+                                spreadRadius: 0.6,
                               ),
                           ],
                         ),

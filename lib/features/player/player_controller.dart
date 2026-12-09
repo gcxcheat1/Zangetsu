@@ -917,12 +917,11 @@ class PlayerCubit extends Cubit<PlayerState> {
         await p.setProperty('vd-lavc-threads', '4');
         await p.setProperty('vd-lavc-skiploopfilter', 'nonkey');
         await p.setProperty('vd-lavc-fast', 'yes');
-        await p.setProperty('framedrop', 'vo');
         // On a cache underrun, pause audio+video together and wait until a little
         // is rebuffered before resuming, so they restart in lock-step instead of
         // audio-ahead (mirrors ExoPlayer's buffer-for-playback-after-rebuffer).
         await p.setProperty('cache-pause', 'yes');
-        await p.setProperty('cache-pause-wait', '2');
+        await p.setProperty('cache-pause-wait', '0.8');
         // ── In-app volume + boost. The gain uses mpv's NATIVE `volume` property
         // (softvol) with volume-max raised to 200 — a real up-to-2× software
         // gain, exactly like Aniyomi. NOT an af filter: media_kit's Android

@@ -36,13 +36,19 @@ object BufferPresets {
             val max = maxBufferMs
             val min = minBufferMs.coerceIn(1, max)
             // The custom-buffer sliders send their own start / after-stall
-            // values; 0 keeps the media3 defaults, as before.
-            val forPlayback = (if (startBufferMs > 0) startBufferMs
-                else DefaultLoadControl.DEFAULT_BUFFER_FOR_PLAYBACK_MS).coerceAtMost(min)
-            val afterRebuffer = (if (rebufferMs > 0) rebufferMs
-                else DefaultLoadControl.DEFAULT_BUFFER_FOR_PLAYBACK_AFTER_REBUFFER_MS)
+            // values; 0 uses snappy startup defaults (800ms / 1500ms).
+            val forPlayback = (if (startBufferMs > 0) startBufferMs else 800)
+                .coerceAtMost(min)
+            val afterRebuffer = (if (rebufferMs > 0) rebufferMs else 1500)
                 .coerceAtMost(min)
             b.setBufferDurationsMs(min, max, forPlayback, afterRebuffer)
+        } else {
+            b.setBufferDurationsMs(
+                DefaultLoadControl.DEFAULT_MIN_BUFFER_MS,
+                DefaultLoadControl.DEFAULT_MAX_BUFFER_MS,
+                if (startBufferMs > 0) startBufferMs else 800,
+                if (rebufferMs > 0) rebufferMs else 1500,
+            )
         }
         // Native phone buffers share the Java heap with the rest of the app.
         val byteLimit = maxHeapBytes?.let {

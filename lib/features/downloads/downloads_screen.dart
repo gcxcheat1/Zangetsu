@@ -1155,6 +1155,7 @@ class DownloadTile extends StatelessWidget {
     final isDone = record.status == DownloadStatus.done;
     final active =
         record.status == DownloadStatus.downloading ||
+        record.status == DownloadStatus.finalizing ||
         record.status == DownloadStatus.paused;
     final selecting = onSelect != null;
     final thumb = (record.episodeThumbnail?.trim().isNotEmpty ?? false)
@@ -1231,7 +1232,9 @@ class DownloadTile extends StatelessWidget {
                       ClipRRect(
                         borderRadius: BorderRadius.circular(2),
                         child: LinearProgressIndicator(
-                          value: record.progress > 0 ? record.progress : null,
+                          value: record.status == DownloadStatus.finalizing
+                              ? null
+                              : (record.progress > 0 ? record.progress : null),
                           minHeight: 3,
                           color: AppColors.accent,
                           backgroundColor: AppColors.surface2,

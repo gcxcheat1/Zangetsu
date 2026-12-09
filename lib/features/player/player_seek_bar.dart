@@ -420,29 +420,38 @@ class _BufferedSliderTrackShape extends SliderTrackShape
       );
     }
 
-    // 3. Played (up to the thumb) — base line + layered dual-wave ribbon.
+    // 3. Played (up to the thumb) — glowing dual-wave ribbon using Theme accent.
     final activeRight = thumbCenter.dx.clamp(rect.left, rect.right);
-    final baseColor = sliderTheme.activeTrackColor ?? AppColors.accent;
-    final softAccent = Color.lerp(baseColor, Colors.white, 0.35)!;
+    final accent = sliderTheme.activeTrackColor ?? AppColors.accent;
     if (activeRight > rect.left) {
+      // Soft outer glow under the played track.
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(
+          Rect.fromLTRB(rect.left, rect.top - 1, activeRight, rect.bottom + 1),
+          radius,
+        ),
+        Paint()
+          ..color = accent.withValues(alpha: 0.35)
+          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4.5),
+      );
       canvas.drawRRect(
         RRect.fromRectAndRadius(
           Rect.fromLTRB(rect.left, rect.top, activeRight, rect.bottom),
           radius,
         ),
-        Paint()..color = softAccent,
+        Paint()..color = accent,
       );
-      if (waveAmplitude > 0.05 && activeRight - rect.left > 10) {
+      if (waveAmplitude > 0.05 && activeRight - rect.left > 12) {
         final cy = rect.center.dy;
-        const step = 3.0;
-        const freq = 0.055;
+        const step = 2.5;
+        const freq = 0.095;
         Path wavePath(double phaseOffset, double amp) {
           final path = Path()..moveTo(rect.left, cy);
           for (var x = rect.left + step; x < activeRight; x += step) {
             final dist = x - rect.left;
-            final env = (dist / 12.0).clamp(0.0, 1.0) *
-                ((activeRight - x) / 12.0).clamp(0.0, 1.0);
-            final y = cy - math.sin(dist * freq - phaseOffset).abs() * amp * env;
+            final env = (dist / 14.0).clamp(0.0, 1.0) *
+                ((activeRight - x) / 14.0).clamp(0.0, 1.0);
+            final y = cy - (0.5 - 0.5 * math.cos(dist * freq - phaseOffset)) * amp * env;
             path.lineTo(x, y);
           }
           path.lineTo(activeRight, cy);
@@ -450,20 +459,29 @@ class _BufferedSliderTrackShape extends SliderTrackShape
         }
 
         canvas.drawPath(
-          wavePath(wavePhase + 1.8, waveAmplitude * 0.85),
+          wavePath(wavePhase + 2.1, waveAmplitude * 0.88),
           Paint()
-            ..color = softAccent.withValues(alpha: 0.42)
+            ..color = accent.withValues(alpha: 0.42)
             ..style = PaintingStyle.stroke
             ..strokeWidth = 2.0
             ..strokeCap = StrokeCap.round
             ..strokeJoin = StrokeJoin.round,
         );
+        final front = wavePath(wavePhase, waveAmplitude);
         canvas.drawPath(
-          wavePath(wavePhase, waveAmplitude),
+          front,
           Paint()
-            ..color = Color.lerp(softAccent, Colors.white, 0.32)!
+            ..color = accent.withValues(alpha: 0.55)
             ..style = PaintingStyle.stroke
-            ..strokeWidth = 2.4
+            ..strokeWidth = 6.0
+            ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4.0),
+        );
+        canvas.drawPath(
+          front,
+          Paint()
+            ..color = Color.lerp(accent, Colors.white, 0.32)!
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 2.5
             ..strokeCap = StrokeCap.round
             ..strokeJoin = StrokeJoin.round,
         );
