@@ -1192,7 +1192,7 @@ class PhonePlayerActivity : Activity() {
             }
             group.visibility = if (group.childCount == 0) View.GONE else View.VISIBLE
         }
-        fill(top, controlLayout.top + listOf("lock", "settings"))
+        fill(top, (controlLayout.top + listOf("lock")).distinct())
         val left = quickActions.findViewById<LinearLayout>(R.id.fullscreen_actions_left) ?: return
         val right = quickActions.findViewById<LinearLayout>(R.id.fullscreen_actions_right) ?: return
         fill(left, controlLayout.left)
@@ -3465,6 +3465,11 @@ class PhonePlayerActivity : Activity() {
             PhonePlayerIntent.EXTRA_ACCENT,
             getColor(R.color.phone_player_accent),
         )
+        val seekbarStyle = intent.getStringExtra(PhonePlayerIntent.EXTRA_SEEKBAR_STYLE) ?: "wavy"
+        (seek as? WavySeekBar)?.apply {
+            setAccentColor(accentColor)
+            setWavyEnabled(seekbarStyle != "normal")
+        }
         seek.progressTintList = ColorStateList.valueOf(accentColor)
 
         hudPill =
@@ -4239,6 +4244,7 @@ class PhonePlayerActivity : Activity() {
 
     private fun syncPlayIcon() {
         val playing = player?.let { it.playWhenReady && it.playbackState != Player.STATE_ENDED } == true
+        (seek as? WavySeekBar)?.setPlaying(playing)
         btnPlay.contentDescription = if (playing) getString(R.string.phone_player_state_pause) else getString(R.string.phone_player_state_play)
         val resource = if (playing) R.drawable.ic_pip_pause else R.drawable.ic_pip_play
         if (btnPlay.tag == resource) return

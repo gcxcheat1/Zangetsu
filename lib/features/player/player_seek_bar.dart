@@ -232,11 +232,15 @@ class _SeekRowState extends State<PlayerSeekBar>
                                 child: AnimatedBuilder(
                                   animation: _waveCtrl,
                                   builder: (context, child) {
+                                    final isWavy =
+                                        sl<PlaybackPrefs>().seekbarStyle !=
+                                        'normal';
                                     final playing =
                                         widget.controller.player.state.playing;
-                                    if (playing && !_waveCtrl.isAnimating) {
+                                    final animateWave = isWavy && playing;
+                                    if (animateWave && !_waveCtrl.isAnimating) {
                                       _waveCtrl.repeat();
-                                    } else if (!playing &&
+                                    } else if (!animateWave &&
                                         _waveCtrl.isAnimating) {
                                       _waveCtrl.stop();
                                     }
@@ -251,7 +255,9 @@ class _SeekRowState extends State<PlayerSeekBar>
                                           ),
                                           wavePhase:
                                               _waveCtrl.value * 2 * math.pi,
-                                          waveAmplitude: playing ? 4.2 : 0.0,
+                                          waveAmplitude: animateWave
+                                              ? 4.4
+                                              : 0.0,
                                           marks: [
                                             if (totalMs > 0 &&
                                                 sl<PlaybackPrefs>().skipIntro)
@@ -268,7 +274,9 @@ class _SeekRowState extends State<PlayerSeekBar>
                                               ],
                                           ],
                                         ),
-                                        thumbColor: Colors.white,
+                                        thumbColor: isWavy
+                                            ? AppColors.accent
+                                            : Colors.white,
                                         overlayColor: AppColors.accentSoft,
                                         trackHeight: 5,
                                         // Thumb grows while scrubbing (YouTube-style).

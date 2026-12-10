@@ -7,7 +7,7 @@ class BackupFormatException implements Exception {
   String toString() => 'BackupFormatException: $message';
 }
 
-const _kApp = 'zangetsu';
+const _kApp = 'akatsuki';
 const _kVersion = 1;
 
 Map<String, dynamic> wrapPayload(
@@ -21,7 +21,7 @@ Map<String, dynamic> wrapPayload(
     };
 
 Map<BackupBundle, Map<String, dynamic>> unwrapPayload(Map<String, dynamic> raw) {
-  if (raw['app'] != _kApp) {
+  if (raw['app'] != _kApp && raw['app'] != 'zangetsu') {
     throw const BackupFormatException("This isn't a Akatsuki backup.");
   }
   if ((raw['version'] as num? ?? 0) > _kVersion) {

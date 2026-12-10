@@ -203,15 +203,13 @@
 
             </LinearLayout>
 
-            <SeekBar
+            <com.spyou.watch_app.WavySeekBar
                 android:id="@+id/seek"
                 android:layoutDirection="ltr"
                 android:layout_width="match_parent"
                 android:layout_height="48dp"
                 android:max="1000"
-                android:contentDescription="@string/phone_player_desc_seek"
-                android:progressDrawable="@drawable/phone_player_seek_track"
-                android:thumb="@drawable/phone_player_seek_thumb" />
+                android:contentDescription="@string/phone_player_desc_seek" />
 
             <include layout="@layout/phone_player_quick_actions" />
         </LinearLayout>

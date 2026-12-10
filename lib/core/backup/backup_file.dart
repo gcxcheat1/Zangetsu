@@ -10,14 +10,14 @@ import '../platform/app_paths.dart';
 
 // ── Pure helpers (tested) ─────────────────────────────────────────────────────
 
-/// Returns a file name like `zangetsu-backup-20260702-0905.json`.
+/// Returns a file name like `akatsuki-backup-20260702-0905.json`.
 String backupFileName(DateTime now) {
   final y  = now.year.toString().padLeft(4, '0');
   final mo = now.month.toString().padLeft(2, '0');
   final d  = now.day.toString().padLeft(2, '0');
   final h  = now.hour.toString().padLeft(2, '0');
   final mi = now.minute.toString().padLeft(2, '0');
-  return 'zangetsu-backup-$y$mo$d-$h$mi.json';
+  return 'akatsuki-backup-$y$mo$d-$h$mi.json';
 }
 
 /// Decodes [raw] as JSON and asserts it is a JSON object.

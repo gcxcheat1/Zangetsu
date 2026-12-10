@@ -276,6 +276,11 @@ class PlaybackPrefs {
   Future<void> setDefaultCategory(String value) =>
       _box.put('defaultCategory', value);
 
+  /// Seekbar style for both players: 'wavy' (default) or 'normal'.
+  String get seekbarStyle => (_box.get('seekbarStyle') as String?) ?? 'wavy';
+  Future<void> setSeekbarStyle(String value) =>
+      _box.put('seekbarStyle', value);
+
   /// Whether to automatically start the next episode when one finishes.
   bool get autoplayNext => _box.get('autoplayNext', defaultValue: true) as bool;
   Future<void> setAutoplayNext(bool value) => _box.put('autoplayNext', value);

@@ -331,6 +331,10 @@ object PhonePlayerBridge {
                 (call.argument<Number>("accentColor") ?: 0xFFFF4D5E.toInt()).toInt(),
             )
             i.putExtra(
+                PhonePlayerIntent.EXTRA_SEEKBAR_STYLE,
+                call.argument<String>("seekbarStyle") ?: "wavy",
+            )
+            i.putExtra(
                 PhonePlayerIntent.EXTRA_SW_DECODE,
                 call.argument<Boolean>("softwareDecoding") ?: false,
             )

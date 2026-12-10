@@ -734,6 +734,13 @@ class _PlaybackSettingsScreenState extends State<PlaybackSettingsScreen> {
                 ),
                 onTap: _pickSpeed,
               ),
+              _SeekbarStylePicker(
+                selected: _prefs.seekbarStyle,
+                onChanged: (v) async {
+                  await _prefs.setSeekbarStyle(v);
+                  if (mounted) setState(() {});
+                },
+              ),
               // Video decoder + Anime4K are mpv-renderer-only — the native TV
               // player (ExoPlayer) ignores them, so hide them on TV.
               if (!sl<AppMode>().isTv)
@@ -1340,4 +1347,223 @@ class _PlaybackSettingsScreenState extends State<PlaybackSettingsScreen> {
     await _prefs.setSubtitleApiKey(key.trim());
     if (mounted) setState(() {});
   }
+}
+
+class _SeekbarStylePicker extends StatelessWidget {
+  const _SeekbarStylePicker({
+    required this.selected,
+    required this.onChanged,
+  });
+
+  final String selected;
+  final ValueChanged<String> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final isWavy = selected != 'normal';
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 34,
+                height: 34,
+                decoration: BoxDecoration(
+                  color: AppColors.surface2,
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Icon(
+                  Icons.waves_rounded,
+                  size: 19,
+                  color: AppColors.textSecondary,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Text(
+                'Seekbar style',
+                style: AppText.body.copyWith(
+                  color: AppColors.textPrimary,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Expanded(
+                child: _SeekbarStyleOption(
+                  label: 'Wavy',
+                  wavy: true,
+                  selected: isWavy,
+                  onTap: () => onChanged('wavy'),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: _SeekbarStyleOption(
+                  label: 'Normal',
+                  wavy: false,
+                  selected: !isWavy,
+                  onTap: () => onChanged('normal'),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SeekbarStyleOption extends StatelessWidget {
+  const _SeekbarStyleOption({
+    required this.label,
+    required this.wavy,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool wavy;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final accent = AppColors.accent;
+    return Material(
+      color: selected
+          ? accent.withValues(alpha: 0.14)
+          : AppColors.surface2.withValues(alpha: 0.7),
+      borderRadius: BorderRadius.circular(14),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(14),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(
+              color: selected ? accent : AppColors.hairline,
+              width: selected ? 1.5 : 1.0,
+            ),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              SizedBox(
+                height: 28,
+                width: double.infinity,
+                child: CustomPaint(
+                  painter: _SeekbarPreviewPainter(
+                    wavy: wavy,
+                    accent: accent,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                label,
+                style: AppText.body.copyWith(
+                  color: selected ? accent : AppColors.textSecondary,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _SeekbarPreviewPainter extends CustomPainter {
+  _SeekbarPreviewPainter({required this.wavy, required this.accent});
+
+  final bool wavy;
+  final Color accent;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final cy = size.height / 2;
+    const left = 6.0;
+    final right = size.width - 6.0;
+    final thumbX = left + (right - left) * 0.52;
+
+    canvas.drawLine(
+      Offset(left, cy),
+      Offset(right, cy),
+      Paint()
+        ..color = Colors.white.withValues(alpha: 0.22)
+        ..strokeWidth = 4
+        ..strokeCap = StrokeCap.round,
+    );
+    canvas.drawLine(
+      Offset(left, cy),
+      Offset(left + (right - left) * 0.72, cy),
+      Paint()
+        ..color = Colors.white.withValues(alpha: 0.45)
+        ..strokeWidth = 4
+        ..strokeCap = StrokeCap.round,
+    );
+
+    canvas.drawLine(
+      Offset(left, cy),
+      Offset(thumbX, cy),
+      Paint()
+        ..color = accent
+        ..strokeWidth = 4
+        ..strokeCap = StrokeCap.round,
+    );
+
+    if (wavy) {
+      final w = thumbX - left;
+      final back = Path()..moveTo(left, cy);
+      final front = Path()..moveTo(left, cy);
+      for (var i = 0; i <= 24; i++) {
+        final t = i / 24.0;
+        final x = left + w * t;
+        final env = (t * 3.5).clamp(0.0, 1.0) * ((1 - t) * 3.5).clamp(0.0, 1.0);
+        final s1 = (t <= 0.5) ? (t * 2) : (2 - t * 2);
+        final s2 = ((t + 0.18) % 1.0 <= 0.5)
+            ? (((t + 0.18) % 1.0) * 2)
+            : (2 - ((t + 0.18) % 1.0) * 2);
+        back.lineTo(x, cy - s2 * 4.5 * env);
+        front.lineTo(x, cy - s1 * 5.8 * env);
+      }
+      canvas.drawPath(
+        back,
+        Paint()
+          ..color = accent.withValues(alpha: 0.42)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.8
+          ..strokeCap = StrokeCap.round,
+      );
+      canvas.drawPath(
+        front,
+        Paint()
+          ..color = Color.lerp(accent, Colors.white, 0.3)!
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2.2
+          ..strokeCap = StrokeCap.round,
+      );
+      canvas.drawCircle(
+        Offset(thumbX, cy),
+        9.5,
+        Paint()..color = accent.withValues(alpha: 0.28),
+      );
+      canvas.drawCircle(Offset(thumbX, cy), 6.5, Paint()..color = Colors.white);
+      canvas.drawCircle(Offset(thumbX, cy), 5.0, Paint()..color = accent);
+    } else {
+      canvas.drawCircle(Offset(thumbX, cy), 6.5, Paint()..color = Colors.white);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _SeekbarPreviewPainter old) =>
+      old.wavy != wavy || old.accent != accent;
 }
