@@ -278,7 +278,14 @@ class DownloadManager extends ChangeNotifier with WidgetsBindingObserver {
         final id = d?['id'] as String?;
         if (id == null) return;
         final rec = _records[id];
-        if (rec == null || rec.status == DownloadStatus.canceled) return;
+        if (rec == null ||
+            rec.status == DownloadStatus.canceled ||
+            rec.status == DownloadStatus.done ||
+            rec.status == DownloadStatus.failed ||
+            rec.status == DownloadStatus.finalizing ||
+            rec.status == DownloadStatus.paused) {
+          return;
+        }
         final p = (d?['progress'] as num?)?.toDouble() ?? rec.progress;
         final bytesDl = (d?['bytesDownloaded'] as num?)?.toInt();
         final bytesTot = (d?['bytesTotal'] as num?)?.toInt();
@@ -295,7 +302,7 @@ class DownloadManager extends ChangeNotifier with WidgetsBindingObserver {
         final id = d?['id'] as String?;
         if (id == null) return;
         final rec = _records[id];
-        if (rec == null || rec.status == DownloadStatus.canceled) return;
+        if (rec == null || _isCanceled(id)) return;
         _candidates.remove(id);
         var path = d?['filePath'] as String?;
         // The isolate handed back the local .ts temp; remux it to a real .mp4
@@ -312,6 +319,15 @@ class DownloadManager extends ChangeNotifier with WidgetsBindingObserver {
             subDir: d?['sharedSubDir'] as String?,
           );
           if (finalized != null) path = finalized;
+        }
+        if (_isCanceled(id)) {
+          if (path != null && !isUriPath(path)) {
+            try {
+              final f = File(path);
+              if (await f.exists()) await f.delete();
+            } catch (_) {}
+          }
+          return;
         }
         await _markDone(rec, path);
         notifyListeners();

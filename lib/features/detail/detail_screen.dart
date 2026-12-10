@@ -2337,7 +2337,7 @@ class _DetailViewState extends State<_DetailView>
     ];
     if (!sl<AppMode>().isTv &&
         sl<PlaybackPrefs>().batchDownloadStyle == 'smart') {
-      await showSmartBatchDownloadPopup(
+      await showSmartBatchEntryFlow(
         context,
         sourceId: widget.item.sourceId,
         showId: widget.item.id,

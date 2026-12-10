@@ -21,6 +21,112 @@ import '../../core/theme/app_text.dart';
 const String _kAutoServer = '__auto__';
 const String _kAllLangs = '__all_langs__';
 
+/// Entry flow for Smart Batch Download: asks "Download All" vs "Select Episodes"
+/// first, then opens either the full popup (with From/To range) or the red-
+/// highlighted episode picker modal followed by the popup without From/To.
+Future<void> showSmartBatchEntryFlow(
+  BuildContext context, {
+  required String sourceId,
+  required String showId,
+  required String showTitle,
+  required String showUrl,
+  required String coverUrl,
+  Map<String, String>? coverHeaders,
+  int? malId,
+  required Map<int, List<Episode>> episodesBySeason,
+  required int initialSeason,
+  required String initialCategory,
+  required List<String> availableCategories,
+  required Set<int> fillerEpisodes,
+  required Future<List<VideoSource>> Function(Episode) resolve,
+  required Future<Map<int, List<Episode>>> Function(String category)
+  resolveEpisodes,
+}) async {
+  final choice = await showModalBottomSheet<String>(
+    context: context,
+    backgroundColor: AppColors.surface,
+    shape: const RoundedRectangleBorder(
+      borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+    ),
+    builder: (ctx) => SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 36,
+              height: 4,
+              margin: const EdgeInsets.only(bottom: 14),
+              decoration: BoxDecoration(
+                color: AppColors.textTertiary.withValues(alpha: 0.45),
+                borderRadius: BorderRadius.circular(2),
+              ),
+            ),
+            ListTile(
+              leading: Icon(Icons.download_for_offline_rounded, color: AppColors.accent),
+              title: Text('Download All', style: AppText.headline),
+              subtitle: Text(
+                'Configure quality, server, range & skip filler',
+                style: AppText.caption,
+              ),
+              onTap: () => Navigator.pop(ctx, 'all'),
+            ),
+            const Divider(color: AppColors.hairline, height: 1),
+            ListTile(
+              leading: Icon(Icons.checklist_rounded, color: AppColors.accent),
+              title: Text('Select Episodes', style: AppText.headline),
+              subtitle: Text(
+                'Pick specific episodes with checkboxes',
+                style: AppText.caption,
+              ),
+              onTap: () => Navigator.pop(ctx, 'select'),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+  if (choice == null || !context.mounted) return;
+
+  List<Episode>? preselected;
+  var chosenSeason = initialSeason;
+  if (choice == 'select') {
+    final picked = await showDialog<({int season, List<Episode> episodes})>(
+      context: context,
+      barrierDismissible: true,
+      barrierColor: Colors.black87,
+      builder: (_) => _SelectEpisodesDialog(
+        showTitle: showTitle,
+        episodesBySeason: episodesBySeason,
+        initialSeason: initialSeason,
+      ),
+    );
+    if (picked == null || picked.episodes.isEmpty || !context.mounted) return;
+    chosenSeason = picked.season;
+    preselected = picked.episodes;
+  }
+
+  await showSmartBatchDownloadPopup(
+    context,
+    sourceId: sourceId,
+    showId: showId,
+    showTitle: showTitle,
+    showUrl: showUrl,
+    coverUrl: coverUrl,
+    coverHeaders: coverHeaders,
+    malId: malId,
+    episodesBySeason: episodesBySeason,
+    initialSeason: chosenSeason,
+    initialCategory: initialCategory,
+    availableCategories: availableCategories,
+    fillerEpisodes: fillerEpisodes,
+    preselectedEpisodes: preselected,
+    resolve: resolve,
+    resolveEpisodes: resolveEpisodes,
+  );
+}
+
 /// Smart popup batch download dialog matching the popup reference UI.
 /// Detects qualities, audio languages, and working servers dynamically, groups
 /// episodes by (server, quality, audio), falls back across servers when an
@@ -40,6 +146,7 @@ Future<void> showSmartBatchDownloadPopup(
   required String initialCategory,
   required List<String> availableCategories,
   required Set<int> fillerEpisodes,
+  List<Episode>? preselectedEpisodes,
   required Future<List<VideoSource>> Function(Episode) resolve,
   required Future<Map<int, List<Episode>>> Function(String category)
   resolveEpisodes,
@@ -61,6 +168,7 @@ Future<void> showSmartBatchDownloadPopup(
       initialCategory: initialCategory,
       availableCategories: availableCategories,
       fillerEpisodes: fillerEpisodes,
+      preselectedEpisodes: preselectedEpisodes,
       resolve: resolve,
       resolveEpisodes: resolveEpisodes,
     ),
@@ -115,6 +223,7 @@ class _SmartBatchDownloadDialog extends StatefulWidget {
     required this.initialCategory,
     required this.availableCategories,
     required this.fillerEpisodes,
+    this.preselectedEpisodes,
     required this.resolve,
     required this.resolveEpisodes,
   });
@@ -131,6 +240,7 @@ class _SmartBatchDownloadDialog extends StatefulWidget {
   final String initialCategory;
   final List<String> availableCategories;
   final Set<int> fillerEpisodes;
+  final List<Episode>? preselectedEpisodes;
   final Future<List<VideoSource>> Function(Episode) resolve;
   final Future<Map<int, List<Episode>>> Function(String category)
   resolveEpisodes;
@@ -230,6 +340,16 @@ class _SmartBatchDownloadDialogState extends State<_SmartBatchDownloadDialog> {
   }
 
   List<Episode> get _selectedEpisodes {
+    if (widget.preselectedEpisodes != null) {
+      final out = <Episode>[];
+      for (var i = 0; i < widget.preselectedEpisodes!.length; i++) {
+        final ep = widget.preselectedEpisodes![i];
+        if (_unwatchedOnly && _isWatched(ep)) continue;
+        if (_skipFiller && _isFiller(ep, i)) continue;
+        out.add(ep);
+      }
+      return out;
+    }
     final eps = _seasonEpisodes;
     final lo = _fromEp <= _toEp ? _fromEp : _toEp;
     final hi = _fromEp <= _toEp ? _toEp : _fromEp;
@@ -393,23 +513,33 @@ class _SmartBatchDownloadDialogState extends State<_SmartBatchDownloadDialog> {
     }
     final dio = Dio(
       BaseOptions(
-        connectTimeout: const Duration(seconds: 3),
-        receiveTimeout: const Duration(seconds: 3),
+        connectTimeout: const Duration(milliseconds: 2500),
+        receiveTimeout: const Duration(milliseconds: 2500),
       ),
     );
     await Future.wait(
       byServer.entries.map((entry) async {
         final sw = Stopwatch()..start();
         try {
-          await dio.head<dynamic>(
+          final headers = {
+            ...?entry.value.headers,
+            'Range': 'bytes=0-0',
+          };
+          final res = await dio.get<dynamic>(
             entry.value.url,
             options: Options(
-              headers: entry.value.headers,
+              headers: headers,
+              responseType: ResponseType.stream,
               validateStatus: (c) => c != null && c < 500,
             ),
           );
           sw.stop();
-          _serverLatencyMs[entry.key] = sw.elapsedMilliseconds;
+          try {
+            await (res.data as ResponseBody?)?.stream.drain<void>();
+          } catch (_) {}
+          final code = res.statusCode ?? 500;
+          _serverLatencyMs[entry.key] =
+              code < 400 ? sw.elapsedMilliseconds : 999999;
         } catch (_) {
           _serverLatencyMs[entry.key] = 999999;
         }
@@ -625,26 +755,140 @@ class _SmartBatchDownloadDialogState extends State<_SmartBatchDownloadDialog> {
     if (!mounted) return;
     setState(() => _queueing = false);
 
-    if (missing.isEmpty) {
-      Navigator.of(context).pop();
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            'Queued ${matched.length} episodes across ${groups.length} server group(s)'
-            '${skippedDuplicates > 0 ? ' ($skippedDuplicates already saved)' : ''}.',
-          ),
-        ),
+    // Prompt user for fallback quality if any episodes lacked an exact match
+    // on the primary criteria, then auto-find a working server for them.
+    final withAlternatives =
+        missing.where((m) => m.availableSources.isNotEmpty).toList();
+    final stillMissing =
+        missing.where((m) => m.availableSources.isEmpty).toList();
+    var extraQueued = 0;
+
+    if (withAlternatives.isNotEmpty && mounted) {
+      final fallbackQuality = await _askMissingFallbackQuality(
+        withAlternatives.length,
       );
+      if (fallbackQuality != null && mounted) {
+        for (final m in withAlternatives) {
+          final pick = _pickFallbackSource(m.availableSources, fallbackQuality);
+          if (pick != null) {
+            extraQueued++;
+            unawaited(
+              mgr.enqueueSource(
+                sourceId: widget.sourceId,
+                showId: widget.showId,
+                showTitle: widget.showTitle,
+                cover: widget.coverUrl,
+                coverHeaders: widget.coverHeaders,
+                showUrl: widget.showUrl,
+                category: _category,
+                episode: m.episode,
+                source: pick,
+                qualityLabel: _normQuality(pick.quality),
+                fallbacks: m.availableSources
+                    .where((x) => x.url != pick.url)
+                    .toList(),
+                nowMs: nowMs,
+                malId: widget.malId,
+              ),
+            );
+          } else {
+            stillMissing.add(m);
+          }
+        }
+      } else {
+        stillMissing.addAll(withAlternatives);
+      }
+    }
+
+    final totalQueued = matched.length + extraQueued;
+    if (stillMissing.isEmpty) {
+      if (mounted) {
+        Navigator.of(context).pop();
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'Queued $totalQueued episodes across ${groups.length} server group(s)'
+              '${skippedDuplicates > 0 ? ' ($skippedDuplicates already saved)' : ''}.',
+            ),
+          ),
+        );
+      }
       return;
     }
 
     // Show Missing episodes sheet with alternatives while keeping matched queued!
     await _showMissingDialog(
-      matchedCount: matched.length,
+      matchedCount: totalQueued,
       groupCount: groups.length,
-      missing: missing,
+      missing: stillMissing,
     );
     if (mounted) Navigator.of(context).pop();
+  }
+
+  VideoSource? _pickFallbackSource(
+    List<VideoSource> sources,
+    String wantQuality,
+  ) {
+    if (sources.isEmpty) return null;
+    final sorted = [...sources]
+      ..sort((a, b) {
+        final la = _serverLatencyMs[_serverNameOf(a)] ?? 5000;
+        final lb = _serverLatencyMs[_serverNameOf(b)] ?? 5000;
+        if (wantQuality != 'best') {
+          final qa = _normQuality(a.quality).toLowerCase() == wantQuality ? 0 : 1;
+          final qb = _normQuality(b.quality).toLowerCase() == wantQuality ? 0 : 1;
+          if (qa != qb) return qa.compareTo(qb);
+        }
+        final ha = _qualityHeight(_normQuality(a.quality));
+        final hb = _qualityHeight(_normQuality(b.quality));
+        if (hb != ha) return hb.compareTo(ha);
+        return la.compareTo(lb);
+      });
+    return sorted.first;
+  }
+
+  Future<String?> _askMissingFallbackQuality(int count) {
+    const qualities = ['best', '1080p', '720p', '480p', '360p'];
+    return showDialog<String>(
+      context: context,
+      barrierDismissible: true,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: AppColors.surface,
+        title: Text(
+          '$count episode(s) missing exact match',
+          style: AppText.headline.copyWith(color: AppColors.textPrimary),
+        ),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Choose a quality to automatically download from another working server:',
+              style: AppText.caption.copyWith(color: AppColors.textSecondary),
+            ),
+            const SizedBox(height: 12),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final q in qualities)
+                  ActionChip(
+                    backgroundColor: AppColors.surface2,
+                    label: Text(q == 'best' ? 'Best available' : q),
+                    onPressed: () => Navigator.pop(ctx, q),
+                  ),
+              ],
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Skip missing'),
+          ),
+        ],
+      ),
+    );
   }
 
   Future<void> _showMissingDialog({
@@ -1060,7 +1304,54 @@ class _SmartBatchDownloadDialogState extends State<_SmartBatchDownloadDialog> {
                       ),
                       const SizedBox(height: 14),
 
-                      // EPISODES (All / Unwatched + From/To + Skip filler)
+                      // EPISODES (All / Unwatched + Season + From/To + Skip filler)
+                      if (widget.preselectedEpisodes == null &&
+                          _episodesBySeason.length > 1) ...[
+                        Text(
+                          'SEASON',
+                          style: AppText.caption.copyWith(
+                            color: AppColors.textTertiary,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: 0.8,
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 12),
+                          decoration: BoxDecoration(
+                            color: AppColors.surface2,
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(color: AppColors.hairline),
+                          ),
+                          child: DropdownButtonHideUnderline(
+                            child: DropdownButton<int>(
+                              value: _season,
+                              isExpanded: true,
+                              dropdownColor: AppColors.surface2,
+                              items: [
+                                for (final s in (_episodesBySeason.keys.toList()
+                                  ..sort()))
+                                  DropdownMenuItem(
+                                    value: s,
+                                    child: Text('Season $s'),
+                                  ),
+                              ],
+                              onChanged: _queueing
+                                  ? null
+                                  : (v) {
+                                      if (v != null && v != _season) {
+                                        setState(() {
+                                          _season = v;
+                                          _resetRangeToSeason();
+                                        });
+                                        _loadStorageAndProbe();
+                                      }
+                                    },
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 14),
+                      ],
                       Text(
                         'EPISODES',
                         style: AppText.caption.copyWith(
@@ -1087,78 +1378,80 @@ class _SmartBatchDownloadDialogState extends State<_SmartBatchDownloadDialog> {
                           ),
                         ],
                       ),
-                      const SizedBox(height: 8),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text('From episode', style: AppText.caption),
-                                const SizedBox(height: 4),
-                                TextField(
-                                  controller: _fromCtrl,
-                                  keyboardType: TextInputType.number,
-                                  inputFormatters: [
-                                    FilteringTextInputFormatter.digitsOnly,
-                                  ],
-                                  decoration: InputDecoration(
-                                    filled: true,
-                                    fillColor: AppColors.surface2,
-                                    isDense: true,
-                                    border: OutlineInputBorder(
-                                      borderRadius: BorderRadius.circular(10),
-                                      borderSide: BorderSide(
-                                        color: AppColors.hairline,
+                      if (widget.preselectedEpisodes == null) ...[
+                        const SizedBox(height: 8),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text('From episode', style: AppText.caption),
+                                  const SizedBox(height: 4),
+                                  TextField(
+                                    controller: _fromCtrl,
+                                    keyboardType: TextInputType.number,
+                                    inputFormatters: [
+                                      FilteringTextInputFormatter.digitsOnly,
+                                    ],
+                                    decoration: InputDecoration(
+                                      filled: true,
+                                      fillColor: AppColors.surface2,
+                                      isDense: true,
+                                      border: OutlineInputBorder(
+                                        borderRadius: BorderRadius.circular(10),
+                                        borderSide: BorderSide(
+                                          color: AppColors.hairline,
+                                        ),
                                       ),
                                     ),
+                                    onChanged: (v) {
+                                      final parsed = int.tryParse(v);
+                                      if (parsed != null) {
+                                        setState(() => _fromEp = parsed);
+                                      }
+                                    },
                                   ),
-                                  onChanged: (v) {
-                                    final parsed = int.tryParse(v);
-                                    if (parsed != null) {
-                                      setState(() => _fromEp = parsed);
-                                    }
-                                  },
-                                ),
-                              ],
+                                ],
+                              ),
                             ),
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text('To episode', style: AppText.caption),
-                                const SizedBox(height: 4),
-                                TextField(
-                                  controller: _toCtrl,
-                                  keyboardType: TextInputType.number,
-                                  inputFormatters: [
-                                    FilteringTextInputFormatter.digitsOnly,
-                                  ],
-                                  decoration: InputDecoration(
-                                    filled: true,
-                                    fillColor: AppColors.surface2,
-                                    isDense: true,
-                                    border: OutlineInputBorder(
-                                      borderRadius: BorderRadius.circular(10),
-                                      borderSide: BorderSide(
-                                        color: AppColors.hairline,
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text('To episode', style: AppText.caption),
+                                  const SizedBox(height: 4),
+                                  TextField(
+                                    controller: _toCtrl,
+                                    keyboardType: TextInputType.number,
+                                    inputFormatters: [
+                                      FilteringTextInputFormatter.digitsOnly,
+                                    ],
+                                    decoration: InputDecoration(
+                                      filled: true,
+                                      fillColor: AppColors.surface2,
+                                      isDense: true,
+                                      border: OutlineInputBorder(
+                                        borderRadius: BorderRadius.circular(10),
+                                        borderSide: BorderSide(
+                                          color: AppColors.hairline,
+                                        ),
                                       ),
                                     ),
+                                    onChanged: (v) {
+                                      final parsed = int.tryParse(v);
+                                      if (parsed != null) {
+                                        setState(() => _toEp = parsed);
+                                      }
+                                    },
                                   ),
-                                  onChanged: (v) {
-                                    final parsed = int.tryParse(v);
-                                    if (parsed != null) {
-                                      setState(() => _toEp = parsed);
-                                    }
-                                  },
-                                ),
-                              ],
+                                ],
+                              ),
                             ),
-                          ),
-                        ],
-                      ),
+                          ],
+                        ),
+                      ],
                       const SizedBox(height: 6),
                       SwitchListTile.adaptive(
                         contentPadding: EdgeInsets.zero,
@@ -1275,6 +1568,317 @@ class _SmartBatchDownloadDialogState extends State<_SmartBatchDownloadDialog> {
                           ? null
                           : _startSmartQueue,
                       child: Text('Queue ${selected.length} episodes'),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _SelectEpisodesDialog extends StatefulWidget {
+  const _SelectEpisodesDialog({
+    required this.showTitle,
+    required this.episodesBySeason,
+    required this.initialSeason,
+  });
+
+  final String showTitle;
+  final Map<int, List<Episode>> episodesBySeason;
+  final int initialSeason;
+
+  @override
+  State<_SelectEpisodesDialog> createState() => _SelectEpisodesDialogState();
+}
+
+class _SelectEpisodesDialogState extends State<_SelectEpisodesDialog> {
+  static const Color _selectedRed = Color(0xFFE53935);
+
+  late int _season;
+  final Set<String> _selectedIds = {};
+  late final TextEditingController _fromCtrl;
+  late final TextEditingController _toCtrl;
+
+  @override
+  void initState() {
+    super.initState();
+    _season = widget.initialSeason;
+    final eps = _seasonEps;
+    final first = eps.isNotEmpty ? (eps.first.number?.round() ?? 1) : 1;
+    final last = eps.isNotEmpty ? (eps.last.number?.round() ?? eps.length) : 1;
+    _fromCtrl = TextEditingController(text: '$first');
+    _toCtrl = TextEditingController(text: '$last');
+  }
+
+  @override
+  void dispose() {
+    _fromCtrl.dispose();
+    _toCtrl.dispose();
+    super.dispose();
+  }
+
+  List<Episode> get _seasonEps {
+    final list = List<Episode>.from(
+      widget.episodesBySeason[_season] ?? const [],
+    );
+    list.sort((a, b) => (a.number ?? 0).compareTo(b.number ?? 0));
+    return list;
+  }
+
+  void _selectRange() {
+    final eps = _seasonEps;
+    final from = int.tryParse(_fromCtrl.text) ?? 1;
+    final to = int.tryParse(_toCtrl.text) ?? eps.length;
+    final lo = from <= to ? from : to;
+    final hi = from <= to ? to : from;
+    setState(() {
+      for (var i = 0; i < eps.length; i++) {
+        final n = eps[i].number?.round() ?? (i + 1);
+        if (n >= lo && n <= hi) _selectedIds.add(eps[i].id);
+      }
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final eps = _seasonEps;
+    final seasons = widget.episodesBySeason.keys.toList()..sort();
+    final selectedList = eps
+        .where((e) => _selectedIds.contains(e.id))
+        .toList(growable: false);
+
+    return Dialog(
+      backgroundColor: AppColors.surface,
+      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+          maxWidth: 460,
+          maxHeight: MediaQuery.of(context).size.height * 0.86,
+        ),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 14),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Select Episodes',
+                style: AppText.headline.copyWith(color: AppColors.textPrimary),
+              ),
+              Text(
+                widget.showTitle,
+                style: AppText.caption.copyWith(color: AppColors.textSecondary),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+              const SizedBox(height: 10),
+              if (seasons.length > 1) ...[
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  decoration: BoxDecoration(
+                    color: AppColors.surface2,
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: AppColors.hairline),
+                  ),
+                  child: DropdownButtonHideUnderline(
+                    child: DropdownButton<int>(
+                      value: _season,
+                      isExpanded: true,
+                      dropdownColor: AppColors.surface2,
+                      items: [
+                        for (final s in seasons)
+                          DropdownMenuItem(
+                            value: s,
+                            child: Text('Season $s'),
+                          ),
+                      ],
+                      onChanged: (v) {
+                        if (v != null && v != _season) {
+                          setState(() {
+                            _season = v;
+                            _selectedIds.clear();
+                            final list = _seasonEps;
+                            final first = list.isNotEmpty
+                                ? (list.first.number?.round() ?? 1)
+                                : 1;
+                            final last = list.isNotEmpty
+                                ? (list.last.number?.round() ?? list.length)
+                                : 1;
+                            _fromCtrl.text = '$first';
+                            _toCtrl.text = '$last';
+                          });
+                        }
+                      },
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 10),
+              ],
+              Row(
+                children: [
+                  SizedBox(
+                    width: 68,
+                    child: TextField(
+                      controller: _fromCtrl,
+                      keyboardType: TextInputType.number,
+                      inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                      decoration: InputDecoration(
+                        labelText: 'From',
+                        filled: true,
+                        fillColor: AppColors.surface2,
+                        isDense: true,
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  SizedBox(
+                    width: 68,
+                    child: TextField(
+                      controller: _toCtrl,
+                      keyboardType: TextInputType.number,
+                      inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                      decoration: InputDecoration(
+                        labelText: 'To',
+                        filled: true,
+                        fillColor: AppColors.surface2,
+                        isDense: true,
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  OutlinedButton(
+                    onPressed: _selectRange,
+                    child: const Text('Select'),
+                  ),
+                  const Spacer(),
+                  TextButton(
+                    onPressed: () => setState(() => _selectedIds.clear()),
+                    child: const Text('Clear'),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              Flexible(
+                child: ListView.separated(
+                  shrinkWrap: true,
+                  itemCount: eps.length,
+                  separatorBuilder: (_, _) => const SizedBox(height: 6),
+                  itemBuilder: (_, i) {
+                    final ep = eps[i];
+                    final n = ep.number?.round() ?? (i + 1);
+                    final selected = _selectedIds.contains(ep.id);
+                    return Material(
+                      color: selected
+                          ? _selectedRed.withValues(alpha: 0.16)
+                          : AppColors.surface2.withValues(alpha: 0.55),
+                      borderRadius: BorderRadius.circular(12),
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(12),
+                        onTap: () => setState(() {
+                          if (selected) {
+                            _selectedIds.remove(ep.id);
+                          } else {
+                            _selectedIds.add(ep.id);
+                          }
+                        }),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 10,
+                          ),
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(
+                              color: selected
+                                  ? _selectedRed
+                                  : AppColors.hairline,
+                              width: selected ? 1.5 : 1.0,
+                            ),
+                          ),
+                          child: Row(
+                            children: [
+                              Checkbox(
+                                value: selected,
+                                activeColor: _selectedRed,
+                                checkColor: Colors.white,
+                                side: BorderSide(
+                                  color: selected
+                                      ? _selectedRed
+                                      : AppColors.textTertiary,
+                                  width: 1.6,
+                                ),
+                                onChanged: (_) => setState(() {
+                                  if (selected) {
+                                    _selectedIds.remove(ep.id);
+                                  } else {
+                                    _selectedIds.add(ep.id);
+                                  }
+                                }),
+                              ),
+                              Expanded(
+                                child: Text(
+                                  ep.title.trim().isNotEmpty
+                                      ? 'EP $n · ${ep.title}'
+                                      : 'Episode $n',
+                                  style: AppText.body.copyWith(
+                                    color: selected
+                                        ? Colors.white
+                                        : AppColors.textPrimary,
+                                    fontWeight: selected
+                                        ? FontWeight.w700
+                                        : FontWeight.w500,
+                                  ),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Expanded(
+                    child: TextButton(
+                      onPressed: () => Navigator.of(context).pop(),
+                      child: const Text('Cancel'),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    flex: 2,
+                    child: FilledButton(
+                      style: FilledButton.styleFrom(
+                        backgroundColor: _selectedRed,
+                        foregroundColor: Colors.white,
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                      ),
+                      onPressed: selectedList.isEmpty
+                          ? null
+                          : () => Navigator.of(context).pop((
+                                season: _season,
+                                episodes: selectedList,
+                              )),
+                      child: Text('Continue (${selectedList.length})'),
                     ),
                   ),
                 ],

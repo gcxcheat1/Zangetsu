@@ -48,15 +48,21 @@ class AppStatusGate {
         final allowed = value == 'on';
         _cachedAllowed = allowed;
         return allowed;
+      } on DioException {
+        if (attempt == 1) {
+          // Offline or unreachable: never block the user with an Update popup.
+          _cachedAllowed = true;
+          return true;
+        }
       } catch (_) {
         if (attempt == 1) {
-          _cachedAllowed = false;
-          return false;
+          _cachedAllowed = true;
+          return true;
         }
       }
     }
-    _cachedAllowed = false;
-    return false;
+    _cachedAllowed = true;
+    return true;
   }
 }
 

@@ -403,6 +403,8 @@ void downloadServiceOnStart(ServiceInstance service) async {
       canceled.add(id);
       queuedIds.remove(id);
       queue.removeWhere((job) => job['id'] == id);
+      activeNotifs.remove(id);
+      unawaited(refreshActiveNotif());
       try {
         await (await journalFuture).remove(id);
       } catch (_) {}
