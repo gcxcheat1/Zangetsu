@@ -574,6 +574,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final options = <(String, String)>[
       ('classic', l10n.batchDownloadClassic),
       ('minimal', l10n.batchDownloadMinimal),
+      ('smart', 'Smart popup'),
     ];
     final String? picked;
     if (_isTv) {
@@ -605,6 +606,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
               'minimal',
               sheetL10n.batchDownloadMinimal,
               sheetL10n.batchDownloadMinimalBlurb,
+            ),
+            (
+              'smart',
+              'Smart popup',
+              'Popup range selector with auto server, language & quality detection',
             ),
           ];
           return SafeArea(
@@ -1109,9 +1115,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
       keywords:
           'batch download style sheet minimal classic wheel episodes multi',
       trailing: _value(
-        sl<PlaybackPrefs>().batchDownloadStyle == 'minimal'
-            ? l10n.batchDownloadMinimal
-            : l10n.batchDownloadClassic,
+        switch (sl<PlaybackPrefs>().batchDownloadStyle) {
+          'minimal' => l10n.batchDownloadMinimal,
+          'smart' => 'Smart popup',
+          _ => l10n.batchDownloadClassic,
+        },
       ),
       onTap: _pickBatchDownloadStyle,
     ),

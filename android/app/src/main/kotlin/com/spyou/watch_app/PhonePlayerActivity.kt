@@ -3161,6 +3161,7 @@ class PhonePlayerActivity : Activity() {
     }
 
     private fun showMoreMenu() {
+        if (moreDialog?.isShowing == true) return
         handler.removeCallbacks(hideRunnable)
         val portrait = isPortraitCard()
         val portraitShortcuts = setOf("tracks", "sources", "episodes", "rotate")
@@ -3218,7 +3219,7 @@ class PhonePlayerActivity : Activity() {
             .setTitle(getString(R.string.phone_player_title_more))
             .setItems(items.map { it.first }.toTypedArray()) { dialog, index ->
                 dialog.dismiss()
-                items[index].third()
+                handler.post { items[index].third() }
             }
             .setOnDismissListener {
                 moreDialog = null

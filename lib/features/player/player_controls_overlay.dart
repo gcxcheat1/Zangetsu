@@ -149,153 +149,151 @@ class _ControlsOverlay extends StatelessWidget {
           ? Duration.zero
           : const Duration(milliseconds: 240),
       pageBuilder: (ctx, _, _) {
+        void runAfterPop(VoidCallback action) {
+          Navigator.of(ctx).pop();
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            action();
+            onInteract();
+          });
+        }
+
         // A bottom sheet, like the Android player's More menu. Capped in width so
         // it doesn't stretch across a landscape screen.
         final size = MediaQuery.of(ctx).size;
         final w = size.width < 520 ? size.width : 520.0;
-        return Align(
-          alignment: Alignment.bottomCenter,
-          child: Material(
-            color: Colors.transparent,
-            child: FrostedSurface(
-              blur: true,
-              opacity: 0.88,
-              borderRadius: const BorderRadius.vertical(
-                top: Radius.circular(20),
+        return Stack(
+          children: [
+            Positioned.fill(
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () => Navigator.of(ctx).pop(),
+                child: const SizedBox.expand(),
               ),
-              child: SafeArea(
-                top: false,
-                child: SizedBox(
-                  width: w,
-                  child: ConstrainedBox(
-                    constraints: BoxConstraints(maxHeight: size.height * 0.9),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Padding(
-                          padding: const EdgeInsets.fromLTRB(16, 13, 8, 9),
-                          child: Row(
-                            children: [
-                              Expanded(
-                                child: Text(
-                                  ctx.l10n.more,
-                                  style: AppText.title,
-                                ),
-                              ),
-                              IconButton(
-                                icon: const Icon(
-                                  Icons.close_rounded,
-                                  color: AppColors.textSecondary,
-                                ),
-                                tooltip: ctx.l10n.close,
-                                onPressed: () => Navigator.of(ctx).pop(),
-                              ),
-                            ],
-                          ),
+            ),
+            Align(
+              alignment: Alignment.bottomCenter,
+              child: Material(
+                color: Colors.transparent,
+                child: FrostedSurface(
+                  blur: true,
+                  opacity: 0.88,
+                  borderRadius: const BorderRadius.vertical(
+                    top: Radius.circular(20),
+                  ),
+                  child: SafeArea(
+                    top: false,
+                    child: SizedBox(
+                      width: w,
+                      child: ConstrainedBox(
+                        constraints: BoxConstraints(
+                          maxHeight: size.height * 0.9,
                         ),
-                        const Divider(color: AppColors.hairline, height: 1),
-                        const SizedBox(height: 4),
-                        Flexible(
-                          child: SingleChildScrollView(
-                            child: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              children: [
-                                _MoreRow(
-                                  icon: Icons.memory_rounded,
-                                  label: ctx.l10n.decoderColon(decoderLabel),
-                                  onTap: () {
-                                    Navigator.pop(ctx);
-                                    onDecoder();
-                                  },
-                                ),
-                                _MoreRow(
-                                  icon: enhanceActive
-                                      ? Icons.auto_awesome_rounded
-                                      : Icons.auto_awesome_outlined,
-                                  label: ctx.l10n.anime4kEnhancement,
-                                  onTap: () {
-                                    Navigator.pop(ctx);
-                                    onEnhance();
-                                  },
-                                ),
-                                _MoreRow(
-                                  icon: Icons.palette_outlined,
-                                  label: ctx.l10n.colour,
-                                  onTap: () {
-                                    Navigator.pop(ctx);
-                                    onColorProfile();
-                                  },
-                                ),
-                                _MoreRow(
-                                  icon: Icons.photo_camera_rounded,
-                                  label: ctx.l10n.snapshot,
-                                  onTap: () {
-                                    Navigator.pop(ctx);
-                                    onScreenshot();
-                                  },
-                                ),
-                                _MoreRow(
-                                  icon: sleepActive
-                                      ? Icons.bedtime_rounded
-                                      : Icons.bedtime_outlined,
-                                  label: ctx.l10n.sleepTimer,
-                                  onTap: () {
-                                    Navigator.pop(ctx);
-                                    onSleep();
-                                  },
-                                ),
-                                if (onMinimize != null)
-                                  _MoreRow(
-                                    icon: Icons.close_fullscreen_rounded,
-                                    label: 'Minimize player',
-                                    onTap: () {
-                                      Navigator.pop(ctx);
-                                      onMinimize();
-                                    },
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Padding(
+                              padding: const EdgeInsets.fromLTRB(16, 13, 8, 9),
+                              child: Row(
+                                children: [
+                                  Expanded(
+                                    child: Text(
+                                      ctx.l10n.more,
+                                      style: AppText.title,
+                                    ),
                                   ),
-                                if (onPip != null)
-                                  _MoreRow(
-                                    icon: Icons.picture_in_picture_alt_rounded,
-                                    label: ctx.l10n.pictureInPicture,
-                                    onTap: () {
-                                      Navigator.pop(ctx);
-                                      onPip();
-                                    },
+                                  IconButton(
+                                    icon: const Icon(
+                                      Icons.close_rounded,
+                                      color: AppColors.textSecondary,
+                                    ),
+                                    tooltip: ctx.l10n.close,
+                                    onPressed: () => Navigator.of(ctx).pop(),
                                   ),
-                                if (onSwitchPlayer != null)
-                                  _MoreRow(
-                                    icon: Icons.swap_horiz_rounded,
-                                    label: ctx.l10n.switchPlayer,
-                                    onTap: () {
-                                      Navigator.pop(ctx);
-                                      onSwitchPlayer();
-                                    },
-                                  ),
-                                _MoreRow(
-                                  icon: ambientActive
-                                      ? Icons.gradient_rounded
-                                      : Icons.gradient_outlined,
-                                  label: ambientActive
-                                      ? ctx.l10n.ambientPlayer
-                                      : '${ctx.l10n.ambientPlayer} · ${ctx.l10n.off}',
-                                  onTap: () {
-                                    Navigator.pop(ctx);
-                                    onAmbientToggle();
-                                  },
-                                ),
-                              ],
+                                ],
+                              ),
                             ),
-                          ),
+                            const Divider(color: AppColors.hairline, height: 1),
+                            const SizedBox(height: 4),
+                            Flexible(
+                              child: SingleChildScrollView(
+                                child: Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                                  children: [
+                                    _MoreRow(
+                                      icon: Icons.memory_rounded,
+                                      label: ctx.l10n.decoderColon(
+                                        decoderLabel,
+                                      ),
+                                      onTap: () => runAfterPop(onDecoder),
+                                    ),
+                                    _MoreRow(
+                                      icon: enhanceActive
+                                          ? Icons.auto_awesome_rounded
+                                          : Icons.auto_awesome_outlined,
+                                      label: ctx.l10n.anime4kEnhancement,
+                                      onTap: () => runAfterPop(onEnhance),
+                                    ),
+                                    _MoreRow(
+                                      icon: Icons.palette_outlined,
+                                      label: ctx.l10n.colour,
+                                      onTap: () => runAfterPop(onColorProfile),
+                                    ),
+                                    _MoreRow(
+                                      icon: Icons.photo_camera_rounded,
+                                      label: ctx.l10n.snapshot,
+                                      onTap: () => runAfterPop(onScreenshot),
+                                    ),
+                                    _MoreRow(
+                                      icon: sleepActive
+                                          ? Icons.bedtime_rounded
+                                          : Icons.bedtime_outlined,
+                                      label: ctx.l10n.sleepTimer,
+                                      onTap: () => runAfterPop(onSleep),
+                                    ),
+                                    if (onMinimize != null)
+                                      _MoreRow(
+                                        icon: Icons.close_fullscreen_rounded,
+                                        label: 'Minimize player',
+                                        onTap: () => runAfterPop(onMinimize),
+                                      ),
+                                    if (onPip != null)
+                                      _MoreRow(
+                                        icon:
+                                            Icons.picture_in_picture_alt_rounded,
+                                        label: ctx.l10n.pictureInPicture,
+                                        onTap: () => runAfterPop(onPip),
+                                      ),
+                                    if (onSwitchPlayer != null)
+                                      _MoreRow(
+                                        icon: Icons.swap_horiz_rounded,
+                                        label: ctx.l10n.switchPlayer,
+                                        onTap: () =>
+                                            runAfterPop(onSwitchPlayer),
+                                      ),
+                                    _MoreRow(
+                                      icon: ambientActive
+                                          ? Icons.gradient_rounded
+                                          : Icons.gradient_outlined,
+                                      label: ambientActive
+                                          ? ctx.l10n.ambientPlayer
+                                          : '${ctx.l10n.ambientPlayer} · ${ctx.l10n.off}',
+                                      onTap: () => runAfterPop(onAmbientToggle),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
-                      ],
+                      ),
                     ),
                   ),
                 ),
               ),
             ),
-          ),
+          ],
         );
       },
       transitionBuilder: (ctx, anim, _, child) => reduced

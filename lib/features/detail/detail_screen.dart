@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:math' as math;
+import 'smart_batch_download_sheet.dart';
 import 'dart:ui' as ui;
 import 'dart:io';
 
@@ -2334,6 +2335,31 @@ class _DetailViewState extends State<_DetailView>
       if ((detail.subCount ?? 0) > 0) 'sub',
       if ((detail.dubCount ?? 0) > 0) 'dub',
     ];
+    if (!sl<AppMode>().isTv &&
+        sl<PlaybackPrefs>().batchDownloadStyle == 'smart') {
+      await showSmartBatchDownloadPopup(
+        context,
+        sourceId: widget.item.sourceId,
+        showId: widget.item.id,
+        showTitle: detail.title,
+        showUrl: widget.item.url,
+        coverUrl: detail.cover ?? widget.item.cover ?? '',
+        coverHeaders: detail.coverHeaders ?? widget.item.coverHeaders,
+        malId: detail.malId ?? widget.item.malId,
+        episodesBySeason: episodesBySeason,
+        initialSeason: initialSeason,
+        initialCategory: category,
+        availableCategories: availableCategories,
+        fillerEpisodes: _fillerEps,
+        resolve: (ep) => sl<CatalogueRepository>().sources(
+          ep.url,
+          sourceId: widget.item.sourceId,
+        ),
+        resolveEpisodes: _episodesByCategory,
+      );
+      return;
+    }
+
     final res =
         await showModalBottomSheet<
           ({String quality, String category, List<Episode> episodes})
