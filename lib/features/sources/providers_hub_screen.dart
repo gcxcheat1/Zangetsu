@@ -49,6 +49,31 @@ const _aniGreen = Color(0xFF4DD68C);
 /// here without re-entering the hub).
 ///
 /// Reached via `SourcesScreen` (Settings → Providers), on both phone and TV.
+PageRoute<void> _fadeProviderRoute(Widget screen) {
+  return PageRouteBuilder<void>(
+    transitionDuration: const Duration(milliseconds: 280),
+    reverseTransitionDuration: const Duration(milliseconds: 240),
+    pageBuilder: (_, _, _) => screen,
+    transitionsBuilder: (_, animation, _, child) {
+      final curved = CurvedAnimation(
+        parent: animation,
+        curve: Curves.easeOutCubic,
+        reverseCurve: Curves.easeInCubic,
+      );
+      return FadeTransition(
+        opacity: curved,
+        child: SlideTransition(
+          position: Tween<Offset>(
+            begin: const Offset(0.08, 0),
+            end: Offset.zero,
+          ).animate(curved),
+          child: child,
+        ),
+      );
+    },
+  );
+}
+
 class ProvidersHubScreen extends StatefulWidget {
   const ProvidersHubScreen({super.key});
 
@@ -58,7 +83,7 @@ class ProvidersHubScreen extends StatefulWidget {
 
 class _ProvidersHubScreenState extends State<ProvidersHubScreen> {
   Future<void> _open(Widget screen) async {
-    await Navigator.push(context, MaterialPageRoute(builder: (_) => screen));
+    await Navigator.push(context, _fadeProviderRoute(screen));
     if (mounted) setState(() {});
   }
 
@@ -565,7 +590,7 @@ class _HubTvView extends StatefulWidget {
 
 class _HubTvViewState extends State<_HubTvView> {
   Future<void> _open(Widget screen) async {
-    await Navigator.push(context, MaterialPageRoute(builder: (_) => screen));
+    await Navigator.push(context, _fadeProviderRoute(screen));
     if (mounted) setState(() {});
   }
 

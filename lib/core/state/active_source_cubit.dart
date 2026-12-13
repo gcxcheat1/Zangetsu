@@ -78,4 +78,16 @@ class ActiveSourceCubit extends Cubit<String> {
     emit(saved);
     return true;
   }
+
+  /// Falls back to [fallback] if the current source is still invalid after all
+  /// async extensions have finished loading.
+  bool ensureValid(
+    bool Function(String id) isValid, {
+    String fallback = 'allanime',
+  }) {
+    if (isValid(state) || state == fallback) return false;
+    debugPrint('[active-source] ensureValid · "$state" invalid → "$fallback"');
+    emit(fallback);
+    return true;
+  }
 }

@@ -965,16 +965,6 @@ Future<void> initDependencies({bool Function()? isOffline}) async {
   sl.registerSingleton<ActiveSourceCubit>(
     ActiveSourceCubit(
       box: Hive.box(ActiveSourceCubit.boxName),
-      // CloudStream, Aniyomi and Mihon can restore the saved pick later via
-      // reapplySaved as their extensions register.
-      valid: {
-        if (!isTv)
-          for (final entry in registry.getAllInstalled())
-            if (entry.enabled) entry.name,
-        ...csManager.all.map((p) => p.sourceId),
-        ...lnrManager.installedSources.map((s) => s.id),
-        ...mangayomiManager.all.map((p) => p.sourceId),
-      },
     ),
   );
 

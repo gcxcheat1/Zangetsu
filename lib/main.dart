@@ -696,6 +696,7 @@ class _WatchAppState extends State<WatchApp> with WidgetsBindingObserver {
           // them the full one and reload Home if it started empty/unloaded.
           if (!mounted) return;
           sl<ActiveSourceCubit>().reapplySaved(repo.hasSource);
+          sl<ActiveSourceCubit>().ensureValid(repo.hasSource);
           final home = sl<HomeCubit>();
           final homeEmpty =
               home.state.sections == null || home.state.sections!.isEmpty;

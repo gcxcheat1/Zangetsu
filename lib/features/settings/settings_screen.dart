@@ -175,9 +175,30 @@ class _SettingsScreenState extends State<SettingsScreen> {
       _syncShellBackIntercept();
       return done.future;
     }
-    return Navigator.of(
-      context,
-    ).push(MaterialPageRoute<void>(builder: builder));
+    return Navigator.of(context).push(
+      PageRouteBuilder<void>(
+        transitionDuration: const Duration(milliseconds: 280),
+        reverseTransitionDuration: const Duration(milliseconds: 240),
+        pageBuilder: (ctx, _, _) => builder(ctx),
+        transitionsBuilder: (_, animation, _, child) {
+          final curved = CurvedAnimation(
+            parent: animation,
+            curve: Curves.easeOutCubic,
+            reverseCurve: Curves.easeInCubic,
+          );
+          return FadeTransition(
+            opacity: curved,
+            child: SlideTransition(
+              position: Tween<Offset>(
+                begin: const Offset(0.08, 0),
+                end: Offset.zero,
+              ).animate(curved),
+              child: child,
+            ),
+          );
+        },
+      ),
+    );
   }
 
   /// Pops the nested navigator's top route when a leaf pushed it with
