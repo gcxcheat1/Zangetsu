@@ -80,7 +80,11 @@ void downloadServiceOnStart(ServiceInstance service) async {
 
   final dio = Dio(
     BaseOptions(
-      headers: {'User-Agent': 'Mozilla/5.0 (Akatsuki) Chrome/120.0'},
+      headers: {
+        'User-Agent':
+            'Mozilla/5.0 (Linux; Android 13; Mobile) AppleWebKit/537.36 '
+            '(KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36',
+      },
       connectTimeout: const Duration(seconds: 20),
       receiveTimeout: const Duration(seconds: 60),
     ),

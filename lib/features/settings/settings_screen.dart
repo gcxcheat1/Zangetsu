@@ -935,29 +935,86 @@ class _SettingsScreenState extends State<SettingsScreen> {
         ),
       ),
     ],
-    // Playback & downloads
+    // Playback & player (each opens its own focused screen)
     _SettingsEntry(
       section: SettingsSection.playback,
       id: LeafParent.playback,
       icon: Icons.play_circle_outline,
       title: l10n.playback,
-      subtitle: l10n.playbackSubtitle,
+      subtitle: '${sl<PlaybackPrefs>().defaultSpeed}×',
       keywords:
-          'playback quality autoplay speed player decoder audio subtitle resume gesture',
-      onTap: () => _push(const PlaybackSettingsScreen()),
+          'playback quality autoplay speed audio resume seekbar ratio',
+      onTap: () async {
+        await _push(const PlaybackSettingsScreen(tab: PlaybackSettingsTab.playback));
+        if (mounted) setState(() {});
+      },
     ),
-    // Manga/novel reader — phone only. TV has no reading surface.
     if (!_isTv)
+      _SettingsEntry(
+        section: SettingsSection.playback,
+        icon: Icons.touch_app_outlined,
+        title: 'Gestures & controls',
+        subtitle: '${sl<PlaybackPrefs>().doubleTapSeconds}s',
+        keywords: 'gestures double tap skip swipe seek hold speed controls',
+        onTap: () async {
+          await _push(const PlaybackSettingsScreen(tab: PlaybackSettingsTab.gestures));
+          if (mounted) setState(() {});
+        },
+      ),
+    _SettingsEntry(
+      section: SettingsSection.playback,
+      icon: Icons.subtitles_outlined,
+      title: l10n.subtitles,
+      subtitle: sl<PlaybackPrefs>().subtitlePreference.isEmpty
+          ? 'Auto'
+          : sl<PlaybackPrefs>().subtitlePreference.toUpperCase(),
+      keywords: 'subtitles language libass translate opensubtitles font',
+      onTap: () async {
+        await _push(const PlaybackSettingsScreen(tab: PlaybackSettingsTab.subtitles));
+        if (mounted) setState(() {});
+      },
+    ),
+    if (Platform.isAndroid && !_isTv)
+      _SettingsEntry(
+        section: SettingsSection.playback,
+        icon: Icons.memory_outlined,
+        title: 'Player engine',
+        subtitle: sl<PlaybackPrefs>().externalPlayerPackage ==
+                PlaybackPrefs.androidPlayerId
+            ? l10n.androidPlayer
+            : sl<PlaybackPrefs>().externalPlayerPackage.isEmpty
+            ? l10n.mpvPlayer
+            : (sl<PlaybackPrefs>().externalPlayerLabel.isNotEmpty
+                  ? sl<PlaybackPrefs>().externalPlayerLabel
+                  : l10n.externalApp),
+        keywords: 'player engine mpv android decoder renderer anime4k cache buffer',
+        onTap: () async {
+          await _push(const PlaybackSettingsScreen(tab: PlaybackSettingsTab.engine));
+          if (mounted) setState(() {});
+        },
+      ),
+    // Manga/novel reader — phone only. TV has no reading surface.
+    if (!_isTv) ...[
       _SettingsEntry(
         section: SettingsSection.reading,
         id: LeafParent.reader,
         icon: Icons.menu_book_outlined,
-        title: l10n.reader,
+        title: l10n.modeManga,
         subtitle: l10n.readerSubtitle,
         keywords:
-            'reader manga novel reading defaults fit direction fontsize theme orientation preload',
-        onTap: () => _push(const ReaderSettingsScreen()),
+            'manga reader direction fit background filter orientation tap zones',
+        onTap: () => _push(const ReaderSettingsScreen(tab: ReaderSettingsTab.manga)),
       ),
+      _SettingsEntry(
+        section: SettingsSection.reading,
+        icon: Icons.auto_stories_outlined,
+        title: l10n.modeNovel,
+        subtitle: 'Font, size, theme & live preview',
+        keywords:
+            'novel reader font fontsize line height margin theme justify preview',
+        onTap: () => _push(const ReaderSettingsScreen(tab: ReaderSettingsTab.novel)),
+      ),
+    ],
     _SettingsEntry(
       section: SettingsSection.history,
       icon: Icons.history_rounded,
@@ -991,6 +1048,28 @@ class _SettingsScreenState extends State<SettingsScreen> {
         keywords: 'download location folder storage path saf private',
         onTap: () async {
           await _push(const DownloadLocationScreen());
+          if (mounted) setState(() {});
+        },
+      ),
+    if (!_isTv)
+      _SettingsEntry(
+        section: SettingsSection.downloads,
+        icon: Icons.cloud_download_outlined,
+        title: 'Download in background',
+        subtitle: sl<DownloadPrefs>().downloadInBackground
+            ? 'Keep downloading when app is minimised'
+            : 'Pause downloads when app goes to background',
+        keywords: 'download background service minimise',
+        trailing: (_) => Switch.adaptive(
+          value: sl<DownloadPrefs>().downloadInBackground,
+          onChanged: (v) async {
+            await sl<DownloadPrefs>().setDownloadInBackground(v);
+            if (mounted) setState(() {});
+          },
+        ),
+        onTap: () async {
+          final next = !sl<DownloadPrefs>().downloadInBackground;
+          await sl<DownloadPrefs>().setDownloadInBackground(next);
           if (mounted) setState(() {});
         },
       ),
@@ -1625,13 +1704,22 @@ class _SettingsScreenState extends State<SettingsScreen> {
       for (final section in g.sections) {
         final items = entries.where((e) => e.section == section).toList();
         if (items.isEmpty) continue;
-        tiles.add(
-          _categoryTile(
-            section,
-            items,
-            iconAccent: out.isEmpty && tiles.isEmpty,
-          ),
-        );
+        if (section == SettingsSection.reading ||
+            section == SettingsSection.playback) {
+          for (var i = 0; i < items.length; i++) {
+            tiles.add(
+              items[i].toTile(iconAccent: out.isEmpty && tiles.isEmpty),
+            );
+          }
+        } else {
+          tiles.add(
+            _categoryTile(
+              section,
+              items,
+              iconAccent: out.isEmpty && tiles.isEmpty,
+            ),
+          );
+        }
       }
       if (tiles.isEmpty) continue;
       out.add(SettingsSectionLabel(g.label));

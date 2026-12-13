@@ -871,7 +871,7 @@ class PlayerCubit extends Cubit<PlayerState> {
         await p.setProperty(
           'demuxer-lavf-o',
           'extension_picky=0,allowed_extensions=ALL,http_persistent=0,'
-              'analyzeduration=2000000',
+              'analyzeduration=1000000,probesize=524288',
         );
         // ── Anti-buffering: prefetch a LARGE read-ahead. ──────────────────
         // mpv's default read-ahead is ~1s, so any CDN/network dip — made worse
@@ -921,7 +921,7 @@ class PlayerCubit extends Cubit<PlayerState> {
         // is rebuffered before resuming, so they restart in lock-step instead of
         // audio-ahead (mirrors ExoPlayer's buffer-for-playback-after-rebuffer).
         await p.setProperty('cache-pause', 'yes');
-        await p.setProperty('cache-pause-wait', '0.8');
+        await p.setProperty('cache-pause-wait', '0.5');
         // ── In-app volume + boost. The gain uses mpv's NATIVE `volume` property
         // (softvol) with volume-max raised to 200 — a real up-to-2× software
         // gain, exactly like Aniyomi. NOT an af filter: media_kit's Android

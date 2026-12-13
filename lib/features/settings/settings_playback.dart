@@ -5,12 +5,19 @@ part of 'settings_screen.dart';
 // Playback
 // ---------------------------------------------------------------------------
 
+enum PlaybackSettingsTab { all, playback, gestures, subtitles, engine }
+
 /// App-wide playback defaults — default quality / audio, autoplay, speed,
 /// skip interval, keep-screen-on and resume. Reads and writes the shared
 /// [PlaybackPrefs] singleton; rebuilds after each change so the value
 /// subtitles stay current.
 class PlaybackSettingsScreen extends StatefulWidget {
-  const PlaybackSettingsScreen({super.key});
+  const PlaybackSettingsScreen({
+    super.key,
+    this.tab = PlaybackSettingsTab.all,
+  });
+
+  final PlaybackSettingsTab tab;
 
   @override
   State<PlaybackSettingsScreen> createState() => _PlaybackSettingsScreenState();
@@ -689,9 +696,25 @@ class _PlaybackSettingsScreenState extends State<PlaybackSettingsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final tab = widget.tab;
+    final showPlayback =
+        tab == PlaybackSettingsTab.all || tab == PlaybackSettingsTab.playback;
+    final showEngine =
+        tab == PlaybackSettingsTab.all || tab == PlaybackSettingsTab.engine;
+    final showGestures =
+        tab == PlaybackSettingsTab.all || tab == PlaybackSettingsTab.gestures;
+    final showSubtitles =
+        tab == PlaybackSettingsTab.all || tab == PlaybackSettingsTab.subtitles;
+    final title = switch (tab) {
+      PlaybackSettingsTab.playback => context.l10n.playback,
+      PlaybackSettingsTab.gestures => 'Gestures & controls',
+      PlaybackSettingsTab.subtitles => context.l10n.subtitles,
+      PlaybackSettingsTab.engine => 'Player engine',
+      PlaybackSettingsTab.all => context.l10n.playback,
+    };
     return Scaffold(
       backgroundColor: AppColors.bg,
-      appBar: settingsAppBar(context.l10n.playback),
+      appBar: settingsAppBar(title),
       body: SettingsSearchList(
         // TV focus chrome paints outside the row, so it must not be clipped.
         // Phone has no focus ring — keep the normal clip so rows don't bleed
@@ -699,6 +722,7 @@ class _PlaybackSettingsScreenState extends State<PlaybackSettingsScreen> {
         clipBehavior: sl<AppMode>().isTv ? Clip.none : Clip.hardEdge,
         padding: const EdgeInsets.only(top: 4, bottom: 28),
         children: [
+          if (showPlayback) ...[
           // ── Quality & audio ─────────────────────────────────────────────
           SettingsSectionLabel(context.l10n.qualityAndAudio),
           SettingsCard(
@@ -734,79 +758,11 @@ class _PlaybackSettingsScreenState extends State<PlaybackSettingsScreen> {
                 ),
                 onTap: _pickSpeed,
               ),
-              // Video decoder + Anime4K are mpv-renderer-only — the native TV
-              // player (ExoPlayer) ignores them, so hide them on TV.
-              if (!sl<AppMode>().isTv)
-                SettingsTile(
-                  icon: Icons.memory_outlined,
-                  title: context.l10n.videoDecoder,
-                  subtitle: _labelFor(
-                    videoDecoderOptions(context.l10n),
-                    _prefs.videoDecoder,
-                    context.l10n.decoderHardwareRecommended,
-                  ),
-                  onTap: _pickDecoder,
-                ),
-              // Escape hatch for black video with working audio — see
-              // _rendererOptions. Takes effect on the next player open (mpv
-              // can't swap its video output on a live player).
-              if (!sl<AppMode>().isTv)
-                SettingsTile(
-                  icon: Icons.display_settings_outlined,
-                  title: context.l10n.videoRenderer,
-                  subtitle: _labelFor(
-                    videoRendererOptions(context.l10n),
-                    _prefs.videoOutput,
-                    context.l10n.rendererAutoRecommended,
-                  ),
-                  onTap: _pickRenderer,
-                ),
-              // Anime4K GLSL upscaling — downloaded on demand. One row = Off /
-              // Mid / High (GPU tier). Anime-tuned; may over-sharpen live action.
-              if (!sl<AppMode>().isTv)
-                SettingsTile(
-                  icon: Icons.auto_awesome_outlined,
-                  title: context.l10n.anime4kEnhancement,
-                  subtitle: _shaderDownloading
-                      ? context.l10n.downloadingPercent(
-                          (_shaderProgress * 100).round(),
-                        )
-                      : (!_shadersReady
-                            ? context.l10n.tapToDownloadShaders
-                            : shaderStylePickerLabel(
-                                context.l10n,
-                                _prefs.videoShaderStyle,
-                              )),
-                  trailing: _shaderDownloading
-                      ? const SizedBox(
-                          width: 18,
-                          height: 18,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      : null,
-                  onTap: _shaderDownloading
-                      ? null
-                      : (!_shadersReady ? _downloadShaders : _pickShaderStyle),
-                ),
-              if (!sl<AppMode>().isTv &&
-                  _shadersReady &&
-                  _prefs.videoShaderStyle != 'off')
-                SettingsTile(
-                  icon: Icons.speed_outlined,
-                  title: context.l10n.anime4kGPUTier,
-                  subtitle: shaderTierPickerLabel(
-                    context.l10n,
-                    _prefs.videoShaderTier,
-                  ),
-                  onTap: _pickShaderTier,
-                ),
             ],
           ),
 
-          // ── Player (external app handoff — Android) ─────────────────────
-          // External-player handoff is phone-only; the TV plays in its own
-          // native player, so hide this whole section on TV.
-          if (Platform.isAndroid && !sl<AppMode>().isTv) ...[
+          ],
+          if (showEngine && Platform.isAndroid && !sl<AppMode>().isTv) ...[
             SettingsSectionLabel(context.l10n.sectionPlayer),
             SettingsCard(
               children: [
@@ -835,6 +791,68 @@ class _PlaybackSettingsScreenState extends State<PlaybackSettingsScreen> {
                   },
                 ),
                 SettingsTile(
+                  icon: Icons.memory_outlined,
+                  title: context.l10n.videoDecoder,
+                  subtitle: _labelFor(
+                    videoDecoderOptions(context.l10n),
+                    _prefs.videoDecoder,
+                    context.l10n.decoderHardwareRecommended,
+                  ),
+                  onTap: _pickDecoder,
+                ),
+                SettingsTile(
+                  icon: Icons.display_settings_outlined,
+                  title: context.l10n.videoRenderer,
+                  subtitle: _labelFor(
+                    videoRendererOptions(context.l10n),
+                    _prefs.videoOutput,
+                    context.l10n.rendererAutoRecommended,
+                  ),
+                  onTap: _pickRenderer,
+                ),
+                SettingsTile(
+                  icon: Icons.auto_awesome_outlined,
+                  title: context.l10n.anime4kEnhancement,
+                  subtitle: _shaderDownloading
+                      ? context.l10n.downloadingPercent(
+                          (_shaderProgress * 100).round(),
+                        )
+                      : (!_shadersReady
+                            ? context.l10n.tapToDownloadShaders
+                            : shaderStylePickerLabel(
+                                context.l10n,
+                                _prefs.videoShaderStyle,
+                              )),
+                  trailing: _shaderDownloading
+                      ? const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : null,
+                  onTap: _shaderDownloading
+                      ? null
+                      : (!_shadersReady ? _downloadShaders : _pickShaderStyle),
+                ),
+                if (_shadersReady && _prefs.videoShaderStyle != 'off')
+                  SettingsTile(
+                    icon: Icons.speed_outlined,
+                    title: context.l10n.anime4kGPUTier,
+                    subtitle: shaderTierPickerLabel(
+                      context.l10n,
+                      _prefs.videoShaderTier,
+                    ),
+                    onTap: _pickShaderTier,
+                  ),
+              ],
+            ),
+          ],
+
+          if (showGestures && Platform.isAndroid && !sl<AppMode>().isTv) ...[
+            SettingsSectionLabel(context.l10n.playerControls),
+            SettingsCard(
+              children: [
+                SettingsTile(
                   icon: Icons.tune_rounded,
                   title: context.l10n.playerControls,
                   subtitle: context.l10n.reorderOrHideTheButtonsOnThePlayerBar,
@@ -851,6 +869,7 @@ class _PlaybackSettingsScreenState extends State<PlaybackSettingsScreen> {
             ),
           ],
 
+          if (showPlayback) ...[
           // ── Playback behaviour ──────────────────────────────────────────
           SettingsSectionLabel(context.l10n.playback),
           SettingsCard(
@@ -1177,8 +1196,9 @@ class _PlaybackSettingsScreenState extends State<PlaybackSettingsScreen> {
             ],
           ),
 
+          ],
           // ── Gestures (touch-only — hidden on TV) ────────────────────────
-          if (!sl<AppMode>().isTv) ...[
+          if (showGestures && !sl<AppMode>().isTv) ...[
             SettingsSectionLabel(context.l10n.sectionGestures),
             SettingsCard(
               children: [
@@ -1226,6 +1246,7 @@ class _PlaybackSettingsScreenState extends State<PlaybackSettingsScreen> {
             ),
           ],
 
+          if (showEngine) ...[
           // ── Cache (buffering + clear) ───────────────────────────────────
           SettingsSectionLabel(context.l10n.sectionCache),
           SettingsCard(
@@ -1254,6 +1275,8 @@ class _PlaybackSettingsScreenState extends State<PlaybackSettingsScreen> {
             ],
           ),
 
+          ],
+          if (showSubtitles) ...[
           // ── Subtitles ───────────────────────────────────────────────────
           SettingsSectionLabel(context.l10n.subtitles),
           SettingsCard(
@@ -1332,6 +1355,7 @@ class _PlaybackSettingsScreenState extends State<PlaybackSettingsScreen> {
                 ),
             ],
           ),
+          ],
         ],
       ),
     );
@@ -1435,6 +1459,7 @@ class _SeekbarStylePicker extends StatelessWidget {
               ),
             ],
           ),
+          ],
         ],
       ),
     );

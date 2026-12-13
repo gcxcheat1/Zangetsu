@@ -27,8 +27,15 @@ import 'tap_zones_screen.dart';
 /// (Playback, Interface…): compact rows showing the current value on the
 /// right, tap to open a small picker — not the in-reader sheet's inline
 /// segmented controls, which read as a heavy wall of pills on a full screen.
+enum ReaderSettingsTab { all, manga, novel }
+
 class ReaderSettingsScreen extends StatefulWidget {
-  const ReaderSettingsScreen({super.key});
+  const ReaderSettingsScreen({
+    super.key,
+    this.tab = ReaderSettingsTab.all,
+  });
+
+  final ReaderSettingsTab tab;
 
   @override
   State<ReaderSettingsScreen> createState() => _ReaderSettingsScreenState();
@@ -351,12 +358,21 @@ class _ReaderSettingsScreenState extends State<ReaderSettingsScreen> {
   @override
   Widget build(BuildContext context) {
     final prefs = _prefs;
+    final tab = widget.tab;
+    final showManga = tab != ReaderSettingsTab.novel;
+    final showNovel = tab != ReaderSettingsTab.manga;
+    final title = switch (tab) {
+      ReaderSettingsTab.manga => context.l10n.modeManga,
+      ReaderSettingsTab.novel => context.l10n.modeNovel,
+      ReaderSettingsTab.all => context.l10n.reader,
+    };
     return Scaffold(
       backgroundColor: AppColors.bg,
-      appBar: settingsAppBar(context.l10n.reader),
+      appBar: settingsAppBar(title),
       body: SettingsSearchList(
         padding: const EdgeInsets.only(top: 4, bottom: 28),
         children: [
+          if (showManga) ...[
           SettingsSectionLabel(context.l10n.modeManga, first: true),
           SettingsCard(
             children: [
@@ -489,7 +505,9 @@ class _ReaderSettingsScreenState extends State<ReaderSettingsScreen> {
               ),
             ],
           ),
-          SettingsSectionLabel(context.l10n.modeNovel),
+          ],
+          if (showNovel) ...[
+          SettingsSectionLabel(context.l10n.modeNovel, first: !showManga),
           _NovelPreviewCard(prefs: prefs),
           const SizedBox(height: 10),
           SettingsCard(
@@ -600,6 +618,7 @@ class _ReaderSettingsScreenState extends State<ReaderSettingsScreen> {
               ),
             ],
           ),
+          ],
         ],
       ),
     );
@@ -614,9 +633,10 @@ class _NovelPreviewCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final (bg, fg) = switch (prefs.theme) {
-      'light' => (const Color(0xFFFAFAFA), const Color(0xFF1A1A1A)),
+      'paper' || 'light' => (const Color(0xFFFAFAFA), const Color(0xFF1A1A1A)),
       'sepia' => (const Color(0xFFF4ECD8), const Color(0xFF433422)),
-      'amoled' => (Colors.black, const Color(0xFFE5E5EA)),
+      'gray' => (const Color(0xFF2B2B33), const Color(0xFFE5E5EA)),
+      'black' || 'amoled' => (Colors.black, const Color(0xFFE5E5EA)),
       _ => (const Color(0xFF1A1A22), const Color(0xFFE5E5EA)),
     };
     final fontFamily = switch (prefs.fontFamily) {

@@ -831,7 +831,16 @@ class DownloadManager extends ChangeNotifier with WidgetsBindingObserver {
         '_${_safe(rec.quality)}${_ext(source.url)}';
     final displayName =
         '${rec.showTitle} · E${rec.episodeNumber?.toInt() ?? ''}';
-    final headers = source.headers ?? const <String, String>{};
+    final rawHeaders = source.headers ?? const <String, String>{};
+    final hasUa = rawHeaders.keys.any((k) => k.toLowerCase() == 'user-agent');
+    final headers = hasUa
+        ? rawHeaders
+        : {
+            ...rawHeaders,
+            'User-Agent':
+                'Mozilla/5.0 (Linux; Android 13; Mobile) AppleWebKit/537.36 '
+                '(KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36',
+          };
     // Flaky file hosts (4khdhub's HubCloud/gamerxyt CDN) drop the connection
     // mid-transfer. retries + allowPause let background_downloader RESUME from
     // the partial (the host supports range — mpv can seek it) on each drop
@@ -2034,7 +2043,12 @@ class DownloadManager extends ChangeNotifier with WidgetsBindingObserver {
   /// through background_downloader.
   static bool _isHls(VideoSource s) {
     if (s.container == SourceContainer.hls) return true;
-    return (Uri.tryParse(s.url)?.path ?? s.url).toLowerCase().endsWith('.m3u8');
+    final path = (Uri.tryParse(s.url)?.path ?? s.url).toLowerCase();
+    if (path.endsWith('.m3u8')) return true;
+    final lower = s.url.toLowerCase();
+    return lower.contains('.m3u8') &&
+        !path.endsWith('.mp4') &&
+        !path.endsWith('.mkv');
   }
 
   /// A DASH manifest — a few KB of XML listing where the video lives, not the

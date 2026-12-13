@@ -387,21 +387,31 @@ class HlsDownloader {
   /// A 4xx is not retried: the segment is gone or forbidden, and asking three
   /// times only makes the failure slower.
   Future<Uint8List?> _fetchBytes(String url, Map<String, String> headers) async {
+    final hasUa = headers.keys.any((k) => k.toLowerCase() == 'user-agent');
+    final reqHeaders = hasUa
+        ? headers
+        : {
+            ...headers,
+            'User-Agent':
+                'Mozilla/5.0 (Linux; Android 13; Mobile) AppleWebKit/537.36 '
+                '(KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36',
+          };
     for (var attempt = 1; attempt <= _segmentAttempts; attempt++) {
       try {
         final r = await _dio.getUri<List<int>>(
           Uri.parse(url),
           options: Options(
             responseType: ResponseType.bytes,
-            headers: headers,
+            headers: reqHeaders,
             validateStatus: (s) => s != null && s < 500,
           ),
         );
         if (r.statusCode == 200 && r.data != null) {
           return Uint8List.fromList(r.data!);
         }
-        // Answered, but not with the segment. 4xx won't change on a retry.
-        if (r.statusCode != null && r.statusCode! >= 400) return null;
+        // Retry on 429 (rate limit) and 408 (request timeout); fail fast on other 4xx.
+        final code = r.statusCode ?? 0;
+        if (code >= 400 && code != 429 && code != 408) return null;
       } catch (_) {
         // Timeout, reset connection, DNS — exactly what a retry is for.
       }

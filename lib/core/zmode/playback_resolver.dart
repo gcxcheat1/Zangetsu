@@ -265,9 +265,9 @@ class PlaybackResolver {
   /// (`_serialized` in provider_manager.dart), so several of THOSE in one wave
   /// still run one after another. CloudStream, Aniyomi and Mihon sources are
   /// native and genuinely overlap, and they are the bulk of a real library.
-  static const int sweepWaveSize = 3;
+  static const int sweepWaveSize = 5;
 
-  static const Duration relaxedPerSourceBudget = Duration(seconds: 20);
+  static const Duration relaxedPerSourceBudget = Duration(seconds: 10);
   final Duration _relaxedBudget;
 
   /// What a source the viewer PICKED gets instead — pinned for this title, or
@@ -280,7 +280,7 @@ class PlaybackResolver {
   /// patience — it bounded how long the UI could be frozen. Where that is
   /// still true, a 60s wait would still be 60 frozen seconds, so the tight
   /// budget stands.
-  static const Duration chosenSourceBudget = Duration(seconds: 60);
+  static const Duration chosenSourceBudget = Duration(seconds: 30);
   final Duration _chosenBudget;
 
   /// The budget for [sourceId] given the sources this viewer chose.

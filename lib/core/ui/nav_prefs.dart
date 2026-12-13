@@ -46,7 +46,7 @@ class NavPrefs extends ChangeNotifier {
   static const String _glassBlurKey = 'glassBlur';
   static const String _glassVisibilityKey = 'glassVisibility';
   static const double defaultGlassTint = 0.82;
-  static const GlassQuality defaultGlassQuality = GlassQuality.premium;
+  static const GlassQuality defaultGlassQuality = GlassQuality.standard;
 
   /// The dock is a fixed-width capsule that fits five icons; below three it
   /// looks empty and above five the labels start colliding.
