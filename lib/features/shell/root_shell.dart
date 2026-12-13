@@ -36,7 +36,6 @@ import '../downloads/downloads_screen.dart';
 import '../history/history_screen.dart';
 import '../profiles/profile_lock_gate.dart';
 import '../profiles/viewer_profiles_screen.dart';
-import '../profiles/viewer_profile_home_screen.dart';
 import '../auth/auth_cubit.dart';
 import '../home/cubit/home_cubit.dart';
 import '../home/home_screen.dart';
@@ -162,17 +161,7 @@ class _RootShellState extends State<RootShell>
     activeDockTab: _selectedTab,
     deferStartupPrompts: true,
   );
-  late final _profilePage = ViewerProfileHomeScreen(
-    onProfileSelected: () {
-      setState(() => _deferTabsForPicker = true);
-      _onTabSelected(DockTab.home);
-    },
-    onPickerClosed: () {
-      if (mounted && _deferTabsForPicker) {
-        setState(() => _deferTabsForPicker = false);
-      }
-    },
-  );
+  late final _profilePage = const SettingsScreen(showBackButton: false);
   SearchScreen _searchPage = const SearchScreen(showBack: false);
 
   /// Tab-switch entrance: the visible page swaps immediately and the INCOMING
@@ -298,23 +287,6 @@ class _RootShellState extends State<RootShell>
   }
 
   void _onTabSelected(DockTab tab) {
-    if (tab == DockTab.profile) {
-      final now = DateTime.now();
-      final lastTap = _lastProfileTap;
-      _lastProfileTap = now;
-      if (lastTap != null &&
-          now.difference(lastTap) < const Duration(milliseconds: 350)) {
-        _lastProfileTap = null;
-        Navigator.of(context).push<void>(
-          MaterialPageRoute<void>(
-            builder: (_) => const SettingsScreen(showBackButton: true),
-          ),
-        );
-        return;
-      }
-    } else {
-      _lastProfileTap = null;
-    }
     if (tab == _tab) return; // Re-tapping the current tab: no transition.
     DockScrollCollapse.reset();
     _selectedTab.value = tab;

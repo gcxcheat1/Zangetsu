@@ -699,10 +699,9 @@ class DownloadManager extends ChangeNotifier with WidgetsBindingObserver {
     _put(rec.copyWith(status: DownloadStatus.resolving));
     notifyListeners();
     try {
-      final sources = await _repo.sources(
-        rec.episodeUrl,
-        sourceId: rec.sourceId,
-      );
+      final sources = await _repo
+          .sources(rec.episodeUrl, sourceId: rec.sourceId)
+          .timeout(const Duration(seconds: 20));
       if (_isCanceled(rec.id)) return; // canceled while resolving
       final ranked = _ranked(sources, rec.quality, category: rec.category);
       if (ranked.isEmpty) {
@@ -2109,23 +2108,27 @@ class DownloadManager extends ChangeNotifier with WidgetsBindingObserver {
     final byCategory = sourcesForDownloadCategory(sources, category);
     final list = List<VideoSource>.from(byCategory.where((s) => !isDash(s)));
     if (list.isEmpty) return const [];
+    int compareSources(VideoSource a, VideoSource b, {int? want}) {
+      // Auto prioritizes non-HLS (direct MP4/MKV) over HLS streams.
+      final ha = _isHls(a) ? 1 : 0;
+      final hb = _isHls(b) ? 1 : 0;
+      if (ha != hb) return ha.compareTo(hb);
+      if (want != null) {
+        final da = (_height(a) - want).abs();
+        final db = (_height(b) - want).abs();
+        if (da != db) return da.compareTo(db);
+      }
+      return _height(b).compareTo(_height(a));
+    }
+
     if (quality == 'best') {
-      list.sort((a, b) => _height(b).compareTo(_height(a)));
+      list.sort((a, b) => compareSources(a, b));
       return list;
     }
     final want = int.tryParse(
       RegExp(r'(\d{3,4})').firstMatch(quality)?.group(1) ?? '',
     );
-    if (want == null) {
-      list.sort((a, b) => _height(b).compareTo(_height(a)));
-      return list;
-    }
-    list.sort((a, b) {
-      final da = (_height(a) - want).abs();
-      final db = (_height(b) - want).abs();
-      if (da != db) return da.compareTo(db); // closest to requested first
-      return _height(b).compareTo(_height(a)); // tie → higher quality
-    });
+    list.sort((a, b) => compareSources(a, b, want: want));
     return list;
   }
 }

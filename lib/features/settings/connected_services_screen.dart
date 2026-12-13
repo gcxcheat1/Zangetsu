@@ -1,3 +1,5 @@
+import 'dart:io' show Platform;
+
 import 'package:flutter/material.dart';
 
 import '../../core/anilist/anilist_service.dart';
@@ -11,6 +13,7 @@ import '../../core/tracker/tracker.dart';
 import '../../core/ui/settings_widgets.dart';
 import '../../l10n/l10n.dart';
 import '../../l10n/ui_strings.dart';
+import '../companion/companion_settings_screen.dart';
 import 'tracker_settings_screen.dart';
 
 typedef _TrackerRow = ({String id, String name, Tracker tracker});
@@ -129,6 +132,22 @@ class _ConnectedServicesScreenState extends State<ConnectedServicesScreen> {
                     _trackerTile(trackers[i], autofocus: widget.isTv && i == 0),
                 ],
               ),
+              if (Platform.isAndroid || Platform.isIOS) ...[
+                const SettingsSectionLabel('TV & Companion'),
+                SettingsCard(
+                  radius: 26,
+                  children: [
+                    SettingsTile(
+                      icon: Icons.connected_tv_rounded,
+                      title: 'TV remote',
+                      subtitle: widget.isTv
+                          ? 'Control this TV with your phone'
+                          : 'Connect to your TV',
+                      onTap: () => _open(const CompanionSettingsScreen()),
+                    ),
+                  ],
+                ),
+              ],
               if (widget.isTv)
                 Padding(
                   padding: const EdgeInsets.fromLTRB(28, 18, 20, 0),

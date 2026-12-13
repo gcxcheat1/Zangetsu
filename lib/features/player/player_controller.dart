@@ -978,6 +978,7 @@ class PlayerCubit extends Cubit<PlayerState> {
     for (final entry in mpvScalerOptions(
       enhancementEnabled: on,
       highQuality: high,
+      lowPower: sl<PlaybackPrefs>().videoBufferSize == 'low',
     ).entries) {
       await p.setProperty(entry.key, entry.value);
     }

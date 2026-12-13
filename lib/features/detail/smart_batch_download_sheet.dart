@@ -591,6 +591,13 @@ class _SmartBatchDownloadDialogState extends State<_SmartBatchDownloadDialog> {
       }
     }
 
+    // Prefer non-HLS direct files over HLS when Automatic server is used.
+    final isHls = s.container == SourceContainer.hls ||
+        s.url.toLowerCase().contains('.m3u8');
+    if (!isHls && _selectedServer == _kAutoServer) {
+      score += 2000;
+    }
+
     // Prefer fastest working server (from latency probe), then highest quality.
     final latency = _serverLatencyMs[server];
     if (latency != null && latency < 900000) {

@@ -76,8 +76,12 @@ String? resolveVideoOutput({
 Map<String, String> mpvScalerOptions({
   required bool enhancementEnabled,
   required bool highQuality,
+  bool lowPower = false,
 }) {
   if (!enhancementEnabled) {
+    if (lowPower) {
+      return const {'scale': 'bilinear', 'cscale': 'bilinear', 'dscale': 'bilinear'};
+    }
     return const {'scale': 'lanczos', 'cscale': 'lanczos', 'dscale': 'hermite'};
   }
   if (highQuality) {

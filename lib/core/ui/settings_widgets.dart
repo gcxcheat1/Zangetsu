@@ -310,17 +310,30 @@ class SettingsSectionLabel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: EdgeInsets.fromLTRB(28, first ? 4 : 22, 22, 9),
-      child: Text(
-        label.toUpperCase(),
-        style: TextStyle(
-          fontFamily: AppText.fontFamily,
-          fontFamilyFallback: AppText.fontFamilyFallback,
-          fontSize: 12,
-          fontWeight: FontWeight.w700,
-          letterSpacing: 0.6,
-          color: muted ? AppColors.textTertiary : AppColors.accent,
-        ),
+      padding: EdgeInsets.fromLTRB(20, first ? 6 : 22, 20, 10),
+      child: Row(
+        children: [
+          Container(
+            width: 3,
+            height: 15,
+            decoration: BoxDecoration(
+              color: muted ? AppColors.textTertiary : AppColors.accent,
+              borderRadius: BorderRadius.circular(2),
+            ),
+          ),
+          const SizedBox(width: 8),
+          Text(
+            label,
+            style: TextStyle(
+              fontFamily: AppText.fontFamily,
+              fontFamilyFallback: AppText.fontFamilyFallback,
+              fontSize: 13.5,
+              fontWeight: FontWeight.w700,
+              letterSpacing: 0.2,
+              color: muted ? AppColors.textTertiary : AppColors.textPrimary,
+            ),
+          ),
+        ],
       ),
     );
   }

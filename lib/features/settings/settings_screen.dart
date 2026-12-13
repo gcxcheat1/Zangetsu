@@ -38,7 +38,6 @@ import '../../core/aniyomi/aniyomi_provider.dart';
 import '../../core/provider/cloudstream_provider.dart';
 import '../../core/provider/cs_dns.dart';
 import '../../core/provider/provider_manager.dart';
-import '../companion/companion_settings_screen.dart';
 import '../downloads/downloads_screen.dart';
 import '../history/history_screen.dart';
 import 'app_face_screen.dart';
@@ -850,20 +849,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
     required int enabledCount,
     required int connectedCount,
   }) => [
-    // Phone remote pairing: on TVs it lets a phone control this TV, on
-    // phones it connects to a TV. Only Android and iOS have the native side.
-    if (SettingsScreen.debugShowTvRemoteEntry ??
-        (Platform.isAndroid || Platform.isIOS))
-      _SettingsEntry(
-        section: SettingsSection.account,
-        icon: Icons.connected_tv_rounded,
-        title: 'TV remote',
-        subtitle: _isTv
-            ? 'Control this TV with your phone'
-            : 'Connect to your TV',
-        keywords: 'remote companion pairing bluetooth wifi tv',
-        onTap: () => _push(const CompanionSettingsScreen()),
-      ),
     _SettingsEntry(
       section: SettingsSection.account,
       icon: Icons.link_rounded,
@@ -1573,14 +1558,69 @@ class _SettingsScreenState extends State<SettingsScreen> {
   /// sub-page. Built from the same [entries], so counts/conditionals stay in
   /// sync — an empty section (e.g. all-Android entries on iOS) is skipped.
   List<Widget> _categoryRows(List<_SettingsEntry> entries) {
-    final tiles = <Widget>[];
-    for (final section in _sectionOrder) {
-      if (section == SettingsSection.account) continue;
-      final items = entries.where((e) => e.section == section).toList();
-      if (items.isEmpty) continue;
-      tiles.add(_categoryTile(section, items, iconAccent: tiles.isEmpty));
+    if (_isTv) {
+      final tiles = <Widget>[];
+      for (final section in _sectionOrder) {
+        if (section == SettingsSection.account) continue;
+        final items = entries.where((e) => e.section == section).toList();
+        if (items.isEmpty) continue;
+        tiles.add(_categoryTile(section, items, iconAccent: tiles.isEmpty));
+      }
+      return [SettingsCard(radius: 26, children: tiles)];
     }
-    return [SettingsCard(radius: 26, children: tiles)];
+
+    // Grouped layout matching the modern settings design:
+    // Content & media · Personalisation · Reading · Playback & player · General.
+    final groups = <({String label, List<String> sections})>[
+      (
+        label: 'Content & media',
+        sections: [
+          SettingsSection.sources,
+          SettingsSection.history,
+          SettingsSection.downloads,
+        ],
+      ),
+      (
+        label: 'Personalisation',
+        sections: [SettingsSection.interface],
+      ),
+      (
+        label: 'Reading',
+        sections: [SettingsSection.reading],
+      ),
+      (
+        label: 'Playback & player',
+        sections: [SettingsSection.playback],
+      ),
+      (
+        label: 'General',
+        sections: [
+          SettingsSection.notifications,
+          SettingsSection.advanced,
+          SettingsSection.about,
+        ],
+      ),
+    ];
+
+    final out = <Widget>[];
+    for (final g in groups) {
+      final tiles = <Widget>[];
+      for (final section in g.sections) {
+        final items = entries.where((e) => e.section == section).toList();
+        if (items.isEmpty) continue;
+        tiles.add(
+          _categoryTile(
+            section,
+            items,
+            iconAccent: out.isEmpty && tiles.isEmpty,
+          ),
+        );
+      }
+      if (tiles.isEmpty) continue;
+      out.add(SettingsSectionLabel(g.label));
+      out.add(SettingsCard(radius: 22, children: tiles));
+    }
+    return out;
   }
 
   SettingsTile _categoryTile(
