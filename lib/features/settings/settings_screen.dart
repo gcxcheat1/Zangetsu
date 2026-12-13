@@ -1060,7 +1060,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ? 'Keep downloading when app is minimised'
             : 'Pause downloads when app goes to background',
         keywords: 'download background service minimise',
-        trailing: (_) => Switch.adaptive(
+        trailing: Switch.adaptive(
           value: sl<DownloadPrefs>().downloadInBackground,
           onChanged: (v) async {
             await sl<DownloadPrefs>().setDownloadInBackground(v);

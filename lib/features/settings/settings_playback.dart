@@ -1459,7 +1459,6 @@ class _SeekbarStylePicker extends StatelessWidget {
               ),
             ],
           ),
-          ],
         ],
       ),
     );
