@@ -64,6 +64,7 @@ import '../../core/ui/app_dialog.dart';
 import '../../core/ui/settings_widgets.dart';
 import '../../core/ui/settings_search_target.dart';
 import 'download_location_screen.dart';
+import '../../core/download/download_prefs.dart';
 import '../../core/tv/tv_list_focusable.dart';
 
 import '../../core/ui/dock_visibility.dart';
@@ -977,6 +978,22 @@ class _SettingsScreenState extends State<SettingsScreen> {
       keywords: 'downloads offline episodes save manage',
       onTap: () => _push(const DownloadsScreen()),
     ),
+    if (!_isTv)
+      _SettingsEntry(
+        section: SettingsSection.downloads,
+        icon: Icons.folder_outlined,
+        title: l10n.downloadLocation,
+        subtitle: downloadDestinationLabel(
+          keepPrivate: sl<DownloadPrefs>().keepPrivate,
+          locationLabel: sl<DownloadPrefs>().locationLabel,
+          publicFallback: l10n.downloadsZangetsu,
+        ),
+        keywords: 'download location folder storage path saf private',
+        onTap: () async {
+          await _push(const DownloadLocationScreen());
+          if (mounted) setState(() {});
+        },
+      ),
     _SettingsEntry(
       section: SettingsSection.downloads,
       id: LeafParent.storage,

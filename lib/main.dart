@@ -737,6 +737,7 @@ class _WatchAppState extends State<WatchApp> with WidgetsBindingObserver {
       child: MaterialApp(
         title: kAppName,
         theme: buildAppTheme(),
+        scrollBehavior: const _SmoothScrollBehavior(),
         debugShowCheckedModeBanner: false,
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
@@ -871,4 +872,15 @@ class _TvBootGate extends StatelessWidget {
       },
     );
   }
+}
+
+class _SmoothScrollBehavior extends MaterialScrollBehavior {
+  const _SmoothScrollBehavior();
+
+  @override
+  ScrollPhysics getScrollPhysics(BuildContext context) =>
+      const BouncingScrollPhysics(
+        decelerationRate: ScrollDecelerationRate.fast,
+        parent: AlwaysScrollableScrollPhysics(),
+      );
 }

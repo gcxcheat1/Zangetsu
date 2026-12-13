@@ -335,6 +335,10 @@ object PhonePlayerBridge {
                 call.argument<String>("seekbarStyle") ?: "wavy",
             )
             i.putExtra(
+                PhonePlayerIntent.EXTRA_ASPECT_RATIO,
+                call.argument<String>("defaultAspectRatio") ?: "fit",
+            )
+            i.putExtra(
                 PhonePlayerIntent.EXTRA_SW_DECODE,
                 call.argument<Boolean>("softwareDecoding") ?: false,
             )

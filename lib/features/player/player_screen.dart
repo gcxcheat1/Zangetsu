@@ -623,7 +623,11 @@ class _PlayerScreenState extends State<PlayerScreen> {
     (BoxFit.cover, 'Fill'),
     (BoxFit.fill, 'Stretch'),
   ];
-  int _fitIndex = 0;
+  late int _fitIndex = switch (sl<PlaybackPrefs>().defaultAspectRatio) {
+    'fill' => 1,
+    'stretch' => 2,
+    _ => 0,
+  };
   // Horizontal drag-to-seek.
   bool _hSeeking = false;
   Duration _hSeekStart = Duration.zero;

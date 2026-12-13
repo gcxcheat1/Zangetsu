@@ -285,6 +285,12 @@ class PlaybackPrefs {
   Future<void> setSeekbarStyle(String value) =>
       _box.put('seekbarStyle', value);
 
+  /// Default aspect ratio for both players: 'fit' | 'fill' | 'stretch'.
+  String get defaultAspectRatio =>
+      (_box.get('defaultAspectRatio') as String?) ?? 'fit';
+  Future<void> setDefaultAspectRatio(String value) =>
+      _box.put('defaultAspectRatio', value);
+
   /// Whether to automatically start the next episode when one finishes.
   bool get autoplayNext => _box.get('autoplayNext', defaultValue: true) as bool;
   Future<void> setAutoplayNext(bool value) => _box.put('autoplayNext', value);

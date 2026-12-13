@@ -490,6 +490,8 @@ class _ReaderSettingsScreenState extends State<ReaderSettingsScreen> {
             ],
           ),
           SettingsSectionLabel(context.l10n.modeNovel),
+          _NovelPreviewCard(prefs: prefs),
+          const SizedBox(height: 10),
           SettingsCard(
             children: [
               _pickerRow(
@@ -599,6 +601,52 @@ class _ReaderSettingsScreenState extends State<ReaderSettingsScreen> {
             ],
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _NovelPreviewCard extends StatelessWidget {
+  const _NovelPreviewCard({required this.prefs});
+
+  final ReaderPrefs prefs;
+
+  @override
+  Widget build(BuildContext context) {
+    final (bg, fg) = switch (prefs.theme) {
+      'light' => (const Color(0xFFFAFAFA), const Color(0xFF1A1A1A)),
+      'sepia' => (const Color(0xFFF4ECD8), const Color(0xFF433422)),
+      'amoled' => (Colors.black, const Color(0xFFE5E5EA)),
+      _ => (const Color(0xFF1A1A22), const Color(0xFFE5E5EA)),
+    };
+    final fontFamily = switch (prefs.fontFamily) {
+      'serif' => 'serif',
+      'mono' => 'monospace',
+      _ => null,
+    };
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 180),
+        padding: EdgeInsets.symmetric(
+          horizontal: (prefs.marginWidth * 0.6).clamp(12.0, 28.0),
+          vertical: 14,
+        ),
+        decoration: BoxDecoration(
+          color: bg,
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: AppColors.hairline),
+        ),
+        child: Text(
+          'The wind swept through the valley as the crimson clouds gathered above the horizon. Every page turns with quiet clarity.',
+          textAlign: prefs.textAlignJustify ? TextAlign.justify : TextAlign.start,
+          style: TextStyle(
+            color: fg,
+            fontFamily: fontFamily,
+            fontSize: prefs.fontSize.clamp(12.0, 24.0),
+            height: prefs.lineHeight,
+          ),
+        ),
       ),
     );
   }

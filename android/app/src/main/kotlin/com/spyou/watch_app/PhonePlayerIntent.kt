@@ -32,6 +32,7 @@ object PhonePlayerIntent {
     const val EXTRA_SUB_DEFAULTS = "subDefaults"
     const val EXTRA_ACCENT = "accentColor"
     const val EXTRA_SEEKBAR_STYLE = "seekbarStyle"
+    const val EXTRA_ASPECT_RATIO = "defaultAspectRatio"
     const val EXTRA_SW_DECODE = "softwareDecoding"
     const val EXTRA_DECODER_MODE = "decoderMode"
     const val EXTRA_NATIVE_CACHE = "nativeCacheEnabled"

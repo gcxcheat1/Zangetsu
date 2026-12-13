@@ -734,13 +734,6 @@ class _PlaybackSettingsScreenState extends State<PlaybackSettingsScreen> {
                 ),
                 onTap: _pickSpeed,
               ),
-              _SeekbarStylePicker(
-                selected: _prefs.seekbarStyle,
-                onChanged: (v) async {
-                  await _prefs.setSeekbarStyle(v);
-                  if (mounted) setState(() {});
-                },
-              ),
               // Video decoder + Anime4K are mpv-renderer-only — the native TV
               // player (ExoPlayer) ignores them, so hide them on TV.
               if (!sl<AppMode>().isTv)
@@ -862,6 +855,35 @@ class _PlaybackSettingsScreenState extends State<PlaybackSettingsScreen> {
           SettingsSectionLabel(context.l10n.playback),
           SettingsCard(
             children: [
+              _SeekbarStylePicker(
+                selected: _prefs.seekbarStyle,
+                onChanged: (v) async {
+                  await _prefs.setSeekbarStyle(v);
+                  if (mounted) setState(() {});
+                },
+              ),
+              SettingsTile(
+                icon: Icons.aspect_ratio_rounded,
+                title: 'Default ratio',
+                subtitle: switch (_prefs.defaultAspectRatio) {
+                  'fill' => 'Fill (zoom/crop)',
+                  'stretch' => 'Stretch',
+                  _ => 'Fit (default)',
+                },
+                trailing: SegmentedButton<String>(
+                  showSelectedIcon: false,
+                  segments: const [
+                    ButtonSegment(value: 'fit', label: Text('Fit')),
+                    ButtonSegment(value: 'fill', label: Text('Fill')),
+                    ButtonSegment(value: 'stretch', label: Text('Stretch')),
+                  ],
+                  selected: {_prefs.defaultAspectRatio},
+                  onSelectionChanged: (s) async {
+                    await _prefs.setDefaultAspectRatio(s.single);
+                    if (mounted) setState(() {});
+                  },
+                ),
+              ),
               _toggleRow(
                 icon: Icons.history_outlined,
                 title: context.l10n.resumePlayback,

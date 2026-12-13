@@ -3467,6 +3467,18 @@ class PhonePlayerActivity : Activity() {
             getColor(R.color.phone_player_accent),
         )
         val seekbarStyle = intent.getStringExtra(PhonePlayerIntent.EXTRA_SEEKBAR_STYLE) ?: "wavy"
+        val aspectRatio = intent.getStringExtra(PhonePlayerIntent.EXTRA_ASPECT_RATIO) ?: "fit"
+        val modes = intArrayOf(
+            AspectRatioFrameLayout.RESIZE_MODE_FIT,
+            AspectRatioFrameLayout.RESIZE_MODE_FILL,
+            AspectRatioFrameLayout.RESIZE_MODE_ZOOM,
+        )
+        resizeIndex = when (aspectRatio) {
+            "stretch" -> 1
+            "fill" -> 2
+            else -> 0
+        }
+        playerView.resizeMode = modes[resizeIndex]
         (seek as? WavySeekBar)?.apply {
             setAccentColor(accentColor)
             setWavyEnabled(seekbarStyle != "normal")
