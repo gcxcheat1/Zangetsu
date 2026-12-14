@@ -4849,6 +4849,9 @@ class _PlayerScreenState extends State<PlayerScreen> {
                                 fitIndex: _fitIndex,
                                 onSetFitIndex: (idx) =>
                                     setState(() => _fitIndex = idx),
+                                onOpenSubtitles: () => _openAudioSubsSheet(
+                                  focus: AudioSubsFocus.subtitles,
+                                ),
                               )
                             : _ControlsOverlay(
                           controller: _c,

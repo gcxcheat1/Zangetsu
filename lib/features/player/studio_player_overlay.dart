@@ -29,13 +29,14 @@ class _StudioControlsOverlay extends StatefulWidget {
     this.onMinimize,
     this.onPip,
     this.onSetFitIndex,
+    this.onOpenSubtitles,
     this.fitIndex = 0,
   });
 
   final PlayerCubit controller;
   final PlayerState state;
   final bool visible;
-  final String showTitle;
+  final String? showTitle;
   final Duration duration;
   final String zoomLabel;
   final ValueChanged<Duration> onDurationChanged;
@@ -53,6 +54,7 @@ class _StudioControlsOverlay extends StatefulWidget {
   final VoidCallback? onMinimize;
   final VoidCallback? onPip;
   final ValueChanged<int>? onSetFitIndex;
+  final VoidCallback? onOpenSubtitles;
   final int fitIndex;
 
   @override
@@ -80,7 +82,8 @@ class _StudioControlsOverlayState extends State<_StudioControlsOverlay> {
   Future<void> _applyEnhance(String preset) async {
     setState(() => _enhance = preset);
     await sl<PlaybackPrefs>().setStudioEnhancePreset(preset);
-    final p = widget.controller.player;
+    final p = widget.controller.player.platform;
+    if (p is! NativePlayer) return;
     switch (preset) {
       case 'vivid':
         await p.setProperty('brightness', '2');
@@ -103,8 +106,10 @@ class _StudioControlsOverlayState extends State<_StudioControlsOverlay> {
   Future<void> _setZoomPct(int next) async {
     final clamped = next.clamp(75, 160);
     setState(() => _zoomPct = clamped);
+    final p = widget.controller.player.platform;
+    if (p is! NativePlayer) return;
     final zoomVal = ((clamped - 100) / 100.0).toStringAsFixed(2);
-    await widget.controller.player.setProperty('video-zoom', zoomVal);
+    await p.setProperty('video-zoom', zoomVal);
   }
 
   String _endsAtLabel(Duration pos, Duration dur, double rate) {
@@ -122,12 +127,12 @@ class _StudioControlsOverlayState extends State<_StudioControlsOverlay> {
   Widget build(BuildContext context) {
     final c = widget.controller;
     final ep = c.currentEpisode;
-    final epNum = episodeDisplayNumber(ep);
-    final title = widget.showTitle.isNotEmpty
-        ? widget.showTitle
-        : (ep?.title ?? '');
-    final subtitle = c.state.active?.label.isNotEmpty == true
-        ? c.state.active!.label
+    final epNum = ep?.number?.toInt();
+    final showTitle = widget.showTitle ?? '';
+    final title = showTitle.isNotEmpty ? showTitle : (ep?.title ?? '');
+    final activeLabel = c.state.active?.label ?? '';
+    final subtitle = activeLabel.isNotEmpty
+        ? activeLabel
         : (epNum != null ? 'Episode $epNum' : (ep?.title ?? ''));
     final hasNext = c.hasPlayableNext;
     final multiEpisode = c.episodes.length > 1;
@@ -250,7 +255,7 @@ class _StudioControlsOverlayState extends State<_StudioControlsOverlay> {
               if (multiEpisode) ...[
                 _TransportButton(
                   icon: Icons.skip_previous_rounded,
-                  label: context.l10n.previous,
+                  label: 'Previous',
                   onTap: widget.onPrev,
                 ),
                 const SizedBox(width: 24),
@@ -541,6 +546,7 @@ class _StudioControlsOverlayState extends State<_StudioControlsOverlay> {
               onToggleStats: () => setState(() => _statsOn = !_statsOn),
               onPip: widget.onPip,
               onRotate: widget.onRotate,
+              onOpenSubtitles: widget.onOpenSubtitles,
               onClose: _closeDrawer,
             ),
           ),
@@ -626,6 +632,7 @@ class _StudioSideDrawer extends StatelessWidget {
     required this.onToggleStats,
     required this.onRotate,
     required this.onClose,
+    this.onOpenSubtitles,
     this.onPip,
   });
 
@@ -644,6 +651,7 @@ class _StudioSideDrawer extends StatelessWidget {
   final VoidCallback onToggleStats;
   final VoidCallback onRotate;
   final VoidCallback onClose;
+  final VoidCallback? onOpenSubtitles;
   final VoidCallback? onPip;
 
   @override
@@ -783,7 +791,7 @@ class _StudioSideDrawer extends StatelessWidget {
               fontWeight: FontWeight.w700,
             ),
           ),
-          title: s.label,
+          title: s.label ?? 'Source ${i + 1}',
           subtitle: Uri.tryParse(s.url)?.host ?? '',
           trailing: s.quality?.isNotEmpty == true ? s.quality! : null,
           onTap: () {
@@ -812,7 +820,7 @@ class _StudioSideDrawer extends StatelessWidget {
             _optionCard(
               selected: active?.url == s.url,
               title: s.quality!,
-              subtitle: s.label,
+              subtitle: s.label ?? '',
               onTap: () {
                 controller.switchSource(s);
                 onClose();
@@ -865,6 +873,19 @@ class _StudioSideDrawer extends StatelessWidget {
     final captionsOn = current.id != 'no';
     return ListView(
       children: [
+        if (onOpenSubtitles != null) ...[
+          _optionCard(
+            selected: false,
+            title: 'Subtitle settings & auto-translate',
+            subtitle: 'Default language, auto-translate, OpenSubtitles & style',
+            trailing: '→',
+            onTap: () {
+              onClose();
+              onOpenSubtitles!();
+            },
+          ),
+          const SizedBox(height: 10),
+        ],
         _optionCard(
           selected: !captionsOn,
           title: 'Off',
