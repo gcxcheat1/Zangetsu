@@ -90,7 +90,8 @@ class ChapterDownloadStore {
   @visibleForTesting
   void invalidateCache() => _cache = null;
 
-  ChapterDownload? get(String id) => ChapterDownload.fromJson(_box.get(id));
+  ChapterDownload? get(String id) =>
+      Hive.isBoxOpen(boxName) ? ChapterDownload.fromJson(_box.get(id)) : null;
 
   /// True only for a chapter that finished — a queued or failed one still has
   /// a record, but nothing readable behind it.
@@ -115,6 +116,7 @@ class ChapterDownloadStore {
   /// with no folder (or the reverse) is still worth clearing.
   Future<void> remove(String id) async {
     _cache = null;
+    if (!Hive.isBoxOpen(boxName)) return;
     final d = get(id);
     if (d != null) {
       // The reader may still hold the archive open.
