@@ -574,9 +574,13 @@ class DownloadManager extends ChangeNotifier with WidgetsBindingObserver {
     try {
       await Permission.notification.request();
     } catch (_) {}
-    if (!_downloadPrefs.downloadInBackground ||
-        !Platform.isAndroid ||
-        _askedBatteryOpt) {
+    try {
+      if (!_downloadPrefs.downloadInBackground) return;
+    } catch (_) {
+      // Hive box may not be open in unit tests.
+      return;
+    }
+    if (!Platform.isAndroid || _askedBatteryOpt) {
       return;
     }
     _askedBatteryOpt = true;

@@ -856,13 +856,18 @@ Future<void> initDependencies({bool Function()? isOffline}) async {
         final showNsfw = sl.isRegistered<PlaybackPrefs>()
             ? sl<PlaybackPrefs>().showNsfwAniyomi
             : false;
-        final changed = sl<ActiveSourceCubit>().reapplySaved((id) {
+        bool isAniyomiValid(String id) {
           final p = aniyomiManager.get(id);
           if (p == null) return false;
           if (p is AniyomiProvider && p.info.nsfw && !showNsfw) return false;
           return true;
-        });
-        if (changed && sl.isRegistered<HomeCubit>()) {
+        }
+        final changed = sl<ActiveSourceCubit>().reapplySaved(isAniyomiValid);
+        final activeMatches = isAniyomiValid(sl<ActiveSourceCubit>().state);
+        if (sl.isRegistered<HomeCubit>() &&
+            (changed ||
+                (activeMatches &&
+                    (sl<HomeCubit>().state.sections?.isEmpty ?? true)))) {
           sl<HomeCubit>().load(); // reload Home for the restored source
         }
       }
@@ -1171,7 +1176,12 @@ Future<void> initDependencies({bool Function()? isOffline}) async {
         final changed = sl<ActiveSourceCubit>().reapplySaved(
           (id) => csManager.get(id) != null,
         );
-        if (changed && sl.isRegistered<HomeCubit>()) {
+        final activeMatches =
+            csManager.get(sl<ActiveSourceCubit>().state) != null;
+        if (sl.isRegistered<HomeCubit>() &&
+            (changed ||
+                (activeMatches &&
+                    (sl<HomeCubit>().state.sections?.isEmpty ?? true)))) {
           sl<HomeCubit>().load(); // reload Home for the restored source
         }
       }
