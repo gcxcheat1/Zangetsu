@@ -1716,10 +1716,10 @@ class _DetailViewState extends State<_DetailView>
     /// adaptive default. One-shot — the cubit clears it after this episode.
     VideoSource? initialSource,
   }) async {
-    // Live channels always use the Android player: it decrypts DRM channels and
-    // has live controls, mpv has neither. iOS has no other player, so it stays
-    // on mpv. An explicit long-press choice still wins.
+    // Only DRM-protected live streams require Android Player (ExoPlayer) for
+    // Widevine/ClearKey; regular live servers play in the user's chosen player.
     if (detail.isLive &&
+        (initialSource?.drmKid?.isNotEmpty ?? false) &&
         playerOverride == null &&
         Platform.isAndroid &&
         !sl<AppMode>().isTv) {

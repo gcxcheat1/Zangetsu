@@ -298,6 +298,12 @@ class PlaybackPrefs {
   Future<void> setStudioSideRight(bool value) =>
       _box.put('studioSideRight', value);
 
+  /// Last dragged vertical alignment (-0.8..0.8) for Akatsuki Studio's side dock.
+  double get studioDockY =>
+      ((_box.get('studioDockY') as num?)?.toDouble() ?? 0.0).clamp(-0.8, 0.8);
+  Future<void> setStudioDockY(double value) =>
+      _box.put('studioDockY', value.clamp(-0.8, 0.8));
+
   /// Video enhance preset for Akatsuki Studio ('natural'|'vivid'|'bright'|'custom').
   String get studioEnhancePreset =>
       (_box.get('studioEnhancePreset') as String?) ?? 'natural';

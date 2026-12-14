@@ -63,8 +63,10 @@ class _StudioControlsOverlay extends StatefulWidget {
 
 class _StudioControlsOverlayState extends State<_StudioControlsOverlay> {
   late bool _dockRight = sl<PlaybackPrefs>().studioSideRight;
+  late double _dockY = sl<PlaybackPrefs>().studioDockY;
   bool _dockCollapsed = false;
-  double _dragOffset = 0;
+  double _dragOffsetX = 0;
+  double _dragOffsetY = 0;
   _StudioTab? _openTab;
   int _zoomPct = 100;
   late String _enhance = sl<PlaybackPrefs>().studioEnhancePreset;
@@ -400,37 +402,50 @@ class _StudioControlsOverlayState extends State<_StudioControlsOverlay> {
           ),
         ),
 
-        // Draggable Side Pill Dock + collapse/expand arrow (snaps left/right).
+        // Draggable Side Pill Dock + collapse/expand arrow (moves up/down & snaps left/right).
         if (_openTab == null)
           AnimatedPositioned(
-            duration: _dragOffset != 0
+            duration: (_dragOffsetX != 0 || _dragOffsetY != 0)
                 ? Duration.zero
                 : const Duration(milliseconds: 220),
             curve: Curves.easeOutCubic,
-            top: 0,
-            bottom: 44,
+            top: 48,
+            bottom: 64,
             right: _dockRight
-                ? (12 - _dragOffset).clamp(6.0, size.width - 76)
+                ? (12 - _dragOffsetX).clamp(6.0, size.width - 76)
                 : null,
             left: !_dockRight
-                ? (12 + _dragOffset).clamp(6.0, size.width - 76)
+                ? (12 + _dragOffsetX).clamp(6.0, size.width - 76)
                 : null,
-            child: Center(
+            child: Align(
+              alignment: Alignment(
+                0,
+                (_dockY + (_dragOffsetY / ((size.height - 140).clamp(120.0, 900.0) / 2)))
+                    .clamp(-0.85, 0.85),
+              ),
               child: GestureDetector(
-                onHorizontalDragUpdate: (d) {
+                onPanUpdate: (d) {
                   widget.onInteract();
-                  setState(() => _dragOffset += d.delta.dx);
+                  setState(() {
+                    _dragOffsetX += d.delta.dx;
+                    _dragOffsetY += d.delta.dy;
+                  });
                 },
-                onHorizontalDragEnd: (_) {
+                onPanEnd: (_) {
                   final threshold = size.width * 0.25;
                   final nextRight = _dockRight
-                      ? _dragOffset > -threshold
-                      : _dragOffset > threshold;
+                      ? _dragOffsetX > -threshold
+                      : _dragOffsetX > threshold;
+                  final trackH = (size.height - 140).clamp(120.0, 900.0) / 2;
+                  final nextY = (_dockY + (_dragOffsetY / trackH)).clamp(-0.8, 0.8);
                   setState(() {
                     _dockRight = nextRight;
-                    _dragOffset = 0;
+                    _dockY = nextY;
+                    _dragOffsetX = 0;
+                    _dragOffsetY = 0;
                   });
                   unawaited(sl<PlaybackPrefs>().setStudioSideRight(nextRight));
+                  unawaited(sl<PlaybackPrefs>().setStudioDockY(nextY));
                 },
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
@@ -441,16 +456,28 @@ class _StudioControlsOverlayState extends State<_StudioControlsOverlay> {
                       Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          IconButton(
-                            onPressed: widget.onLock,
-                            tooltip: 'Lock controls',
-                            icon: const Icon(
-                              Icons.lock_outline_rounded,
-                              color: Colors.white,
-                              size: 21,
+                          Material(
+                            color: const Color(0xCC121216),
+                            shape: const CircleBorder(),
+                            child: InkWell(
+                              customBorder: const CircleBorder(),
+                              onTap: widget.onLock,
+                              child: Container(
+                                width: 40,
+                                height: 40,
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  border: Border.all(color: Colors.white12),
+                                ),
+                                child: const Icon(
+                                  Icons.lock_outline_rounded,
+                                  color: Colors.white,
+                                  size: 24,
+                                ),
+                              ),
                             ),
                           ),
-                          const SizedBox(height: 4),
+                          const SizedBox(height: 6),
                           Container(
                             width: 50,
                             padding: const EdgeInsets.symmetric(vertical: 8),
@@ -859,7 +886,7 @@ class _StudioSideDrawer extends StatelessWidget {
       _StudioTab.audio => _audioTab(),
       _StudioTab.subtitles => _subtitlesTab(),
       _StudioTab.speed => _speedTab(),
-      _StudioTab.more => _moreTab(),
+      _StudioTab.more => _moreTab(context),
     };
   }
 
@@ -1062,7 +1089,7 @@ class _StudioSideDrawer extends StatelessWidget {
     );
   }
 
-  Widget _moreTab() {
+  Widget _moreTab(BuildContext context) {
     final captionsOn = controller.player.state.track.subtitle.id != 'no';
     return ListView(
       children: [
@@ -1229,15 +1256,79 @@ class _StudioSideDrawer extends StatelessWidget {
         _optionCard(
           selected: false,
           title: 'Decoder',
-          subtitle: 'Current: ${controller.decoderMode.toUpperCase()} (tap to toggle)',
+          subtitle: 'Current: ${controller.decoderMode.toUpperCase()}',
           trailing: '→',
-          onTap: () {
-            final next = controller.decoderMode == 'sw' ? 'hw' : 'sw';
-            controller.setDecoder(next);
-            onClose();
-          },
+          onTap: () => _showDecoderPicker(context),
         ),
       ],
+    );
+  }
+
+  Future<void> _showDecoderPicker(BuildContext context) async {
+    const modes = [
+      ('auto', 'Best (auto)', 'Hardware first, switches automatically if needed'),
+      ('copy', 'Hardware only', 'Prefer device hardware decoder'),
+      ('sw', 'Software only', 'Prefer CPU decoding for tricky streams'),
+    ];
+    final current = controller.decoderMode;
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => Dialog(
+        backgroundColor: AppColors.surface,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(20),
+          side: const BorderSide(color: AppColors.hairline),
+        ),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 360),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    Icon(Icons.memory_rounded, color: AppColors.accent, size: 18),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        'Video decoder',
+                        style: AppText.body.copyWith(
+                          color: AppColors.textPrimary,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                    IconButton(
+                      onPressed: () => Navigator.of(ctx).pop(),
+                      icon: const Icon(
+                        Icons.close_rounded,
+                        color: AppColors.textSecondary,
+                        size: 20,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                for (final (mode, title, sub) in modes) ...[
+                  _optionCard(
+                    selected: current == mode,
+                    title: title,
+                    subtitle: sub,
+                    onTap: () {
+                      controller.setDecoder(mode);
+                      Navigator.of(ctx).pop();
+                      onClose();
+                    },
+                  ),
+                  const SizedBox(height: 8),
+                ],
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 
@@ -1258,7 +1349,7 @@ class _StudioSideDrawer extends StatelessWidget {
         borderRadius: BorderRadius.circular(14),
         onTap: onTap,
         child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(14),
             border: Border.all(
@@ -1269,16 +1360,16 @@ class _StudioSideDrawer extends StatelessWidget {
             children: [
               if (leading != null) ...[
                 leading,
-                const SizedBox(width: 12),
+                const SizedBox(width: 10),
               ] else ...[
                 Icon(
                   selected
                       ? Icons.radio_button_checked_rounded
                       : Icons.radio_button_unchecked_rounded,
                   color: selected ? AppColors.accent : Colors.white38,
-                  size: 19,
+                  size: 17,
                 ),
-                const SizedBox(width: 12),
+                const SizedBox(width: 10),
               ],
               Expanded(
                 child: Column(
@@ -1290,15 +1381,19 @@ class _StudioSideDrawer extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                       style: AppText.body.copyWith(
                         color: Colors.white,
+                        fontSize: 13,
                         fontWeight: FontWeight.w600,
                       ),
                     ),
                     if (subtitle.isNotEmpty)
                       Text(
                         subtitle,
-                        maxLines: 1,
+                        maxLines: 2,
                         overflow: TextOverflow.ellipsis,
-                        style: AppText.caption.copyWith(color: Colors.white54),
+                        style: AppText.caption.copyWith(
+                          color: Colors.white60,
+                          fontSize: 11,
+                        ),
                       ),
                   ],
                 ),
