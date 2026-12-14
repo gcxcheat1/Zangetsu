@@ -1013,6 +1013,14 @@ class PlayerCubit extends Cubit<PlayerState> {
     _toast('Anime4K Enhancement: ${ShaderPresets.styleById(style).label}');
   }
 
+  /// Sets a raw mpv property on the underlying [NativePlayer] (no-op otherwise).
+  Future<void> setMpvProperty(String name, String value) async {
+    final p = player.platform;
+    if (p is NativePlayer) {
+      await p.setProperty(name, value);
+    }
+  }
+
   /// Change the Anime4K GPU tier (mid/high) live and re-apply the current style.
   Future<void> setShaderTier(String tier) async {
     await sl<PlaybackPrefs>().setVideoShaderTier(tier);

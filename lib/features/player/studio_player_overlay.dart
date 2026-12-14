@@ -82,34 +82,31 @@ class _StudioControlsOverlayState extends State<_StudioControlsOverlay> {
   Future<void> _applyEnhance(String preset) async {
     setState(() => _enhance = preset);
     await sl<PlaybackPrefs>().setStudioEnhancePreset(preset);
-    final p = widget.controller.player.platform;
-    if (p is! NativePlayer) return;
+    final c = widget.controller;
     switch (preset) {
       case 'vivid':
-        await p.setProperty('brightness', '2');
-        await p.setProperty('contrast', '12');
-        await p.setProperty('saturation', '22');
-        await p.setProperty('gamma', '2');
+        await c.setMpvProperty('brightness', '2');
+        await c.setMpvProperty('contrast', '12');
+        await c.setMpvProperty('saturation', '22');
+        await c.setMpvProperty('gamma', '2');
       case 'bright':
-        await p.setProperty('brightness', '10');
-        await p.setProperty('contrast', '8');
-        await p.setProperty('saturation', '6');
-        await p.setProperty('gamma', '8');
+        await c.setMpvProperty('brightness', '10');
+        await c.setMpvProperty('contrast', '8');
+        await c.setMpvProperty('saturation', '6');
+        await c.setMpvProperty('gamma', '8');
       default:
-        await p.setProperty('brightness', '0');
-        await p.setProperty('contrast', '0');
-        await p.setProperty('saturation', '0');
-        await p.setProperty('gamma', '0');
+        await c.setMpvProperty('brightness', '0');
+        await c.setMpvProperty('contrast', '0');
+        await c.setMpvProperty('saturation', '0');
+        await c.setMpvProperty('gamma', '0');
     }
   }
 
   Future<void> _setZoomPct(int next) async {
     final clamped = next.clamp(75, 160);
     setState(() => _zoomPct = clamped);
-    final p = widget.controller.player.platform;
-    if (p is! NativePlayer) return;
     final zoomVal = ((clamped - 100) / 100.0).toStringAsFixed(2);
-    await p.setProperty('video-zoom', zoomVal);
+    await widget.controller.setMpvProperty('video-zoom', zoomVal);
   }
 
   String _endsAtLabel(Duration pos, Duration dur, double rate) {
