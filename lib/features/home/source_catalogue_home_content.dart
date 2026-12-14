@@ -4,7 +4,6 @@ import 'package:flutter/foundation.dart' show Listenable, listEquals;
 import 'package:flutter/material.dart';
 
 import '../../core/di/injector.dart';
-import '../../core/lnreader/lnreader_manager.dart';
 import '../../core/mangayomi/mangayomi_manager.dart';
 import '../../core/mihon/mihon_manager.dart';
 import '../../core/stremio/stremio_manager.dart';
@@ -117,7 +116,6 @@ class SourceCatalogueHomeContentState
     if (sl.isRegistered<AniyomiManager>()) sl<AniyomiManager>(),
     if (sl.isRegistered<MihonManager>()) sl<MihonManager>(),
     if (sl.isRegistered<MangayomiManager>()) sl<MangayomiManager>(),
-    if (sl.isRegistered<LnReaderManager>()) sl<LnReaderManager>(),
   ]);
   ViewerProfileStore? _profiles;
   Timer? _sectionUpdateTimer;
