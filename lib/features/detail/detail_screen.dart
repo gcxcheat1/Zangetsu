@@ -1716,10 +1716,9 @@ class _DetailViewState extends State<_DetailView>
     /// adaptive default. One-shot — the cubit clears it after this episode.
     VideoSource? initialSource,
   }) async {
-    // Only DRM-protected live streams require Android Player (ExoPlayer) for
-    // Widevine/ClearKey; regular live servers play in the user's chosen player.
+    // Live servers automatically use Android Player (ExoPlayer), which handles
+    // live broadcast streams and DRM channels reliably.
     if (detail.isLive &&
-        (initialSource?.drmKid?.isNotEmpty ?? false) &&
         playerOverride == null &&
         Platform.isAndroid &&
         !sl<AppMode>().isTv) {
