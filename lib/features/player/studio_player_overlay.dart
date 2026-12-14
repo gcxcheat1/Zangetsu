@@ -64,7 +64,7 @@ class _StudioControlsOverlay extends StatefulWidget {
 class _StudioControlsOverlayState extends State<_StudioControlsOverlay> {
   late bool _dockRight = sl<PlaybackPrefs>().studioSideRight;
   late double _dockY = sl<PlaybackPrefs>().studioDockY;
-  bool _dockCollapsed = false;
+  bool _dockCollapsed = true;
   double _dragOffsetX = 0;
   double _dragOffsetY = 0;
   _StudioTab? _openTab;
@@ -216,9 +216,10 @@ class _StudioControlsOverlayState extends State<_StudioControlsOverlay> {
                               title,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: AppText.title.copyWith(
+                              style: AppText.body.copyWith(
                                 color: Colors.white,
-                                fontWeight: FontWeight.w700,
+                                fontSize: 14,
+                                fontWeight: FontWeight.w600,
                               ),
                             ),
                             if (subtitle.isNotEmpty)
@@ -228,6 +229,7 @@ class _StudioControlsOverlayState extends State<_StudioControlsOverlay> {
                                 overflow: TextOverflow.ellipsis,
                                 style: AppText.caption.copyWith(
                                   color: Colors.white70,
+                                  fontSize: 11,
                                 ),
                               ),
                           ],
