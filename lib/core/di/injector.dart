@@ -384,6 +384,22 @@ Future<void> initDependencies({bool Function()? isOffline}) async {
     await playbackBox.put('externalPlayerPackage', defaultEngine);
     await playbackBox.put('externalPlayerLabel', 'Android Player');
   }
+  const studioMigrationKey = 'playerEngineMigratedStudioV1';
+  if (Platform.isAndroid &&
+      !isTv &&
+      !playbackBox.containsKey(studioMigrationKey)) {
+    final current = playbackBox.get('externalPlayerPackage') as String?;
+    if (current == null ||
+        current.isEmpty ||
+        current == PlaybackPrefs.androidPlayerId) {
+      await playbackBox.put(
+        'externalPlayerPackage',
+        PlaybackPrefs.studioPlayerId,
+      );
+      await playbackBox.put('externalPlayerLabel', 'Akatsuki Studio');
+    }
+    await playbackBox.put(studioMigrationKey, true);
+  }
   sl.registerSingleton<PlaybackPrefs>(PlaybackPrefs());
   sl.registerLazySingleton<MpvPlayerPool>(
     MpvPlayerPool.new,

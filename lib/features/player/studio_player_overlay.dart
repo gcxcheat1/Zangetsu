@@ -63,6 +63,7 @@ class _StudioControlsOverlay extends StatefulWidget {
 
 class _StudioControlsOverlayState extends State<_StudioControlsOverlay> {
   late bool _dockRight = sl<PlaybackPrefs>().studioSideRight;
+  bool _dockCollapsed = false;
   double _dragOffset = 0;
   _StudioTab? _openTab;
   int _zoomPct = 100;
@@ -232,12 +233,6 @@ class _StudioControlsOverlayState extends State<_StudioControlsOverlay> {
                       ),
                     ),
                   ),
-                  if (widget.onEpisodes != null)
-                    _circleBtn(
-                      icon: Icons.playlist_play_rounded,
-                      tooltip: 'Episodes',
-                      onTap: widget.onEpisodes!,
-                    ),
                 ],
               ),
             ),
@@ -405,7 +400,7 @@ class _StudioControlsOverlayState extends State<_StudioControlsOverlay> {
           ),
         ),
 
-        // Draggable Side Pill Dock (snaps left or right and remembers choice).
+        // Draggable Side Pill Dock + collapse/expand arrow (snaps left/right).
         if (_openTab == null)
           AnimatedPositioned(
             duration: _dragOffset != 0
@@ -415,10 +410,10 @@ class _StudioControlsOverlayState extends State<_StudioControlsOverlay> {
             top: 0,
             bottom: 44,
             right: _dockRight
-                ? (16 - _dragOffset).clamp(8.0, size.width - 76)
+                ? (12 - _dragOffset).clamp(6.0, size.width - 76)
                 : null,
             left: !_dockRight
-                ? (16 + _dragOffset).clamp(8.0, size.width - 76)
+                ? (12 + _dragOffset).clamp(6.0, size.width - 76)
                 : null,
             child: Center(
               child: GestureDetector(
@@ -437,65 +432,43 @@ class _StudioControlsOverlayState extends State<_StudioControlsOverlay> {
                   });
                   unawaited(sl<PlaybackPrefs>().setStudioSideRight(nextRight));
                 },
-                child: Column(
+                child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    IconButton(
-                      onPressed: widget.onLock,
-                      tooltip: 'Lock controls',
-                      icon: const Icon(
-                        Icons.lock_outline_rounded,
-                        color: Colors.white,
-                        size: 21,
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    Container(
-                      width: 50,
-                      padding: const EdgeInsets.symmetric(vertical: 10),
-                      decoration: BoxDecoration(
-                        color: const Color(0xD9121216),
-                        borderRadius: BorderRadius.circular(26),
-                        border: Border.all(color: Colors.white12),
-                      ),
-                      child: Column(
+                    if (_dockRight) _dockArrowBtn(),
+                    if (!_dockCollapsed) ...[
+                      if (_dockRight) const SizedBox(width: 6),
+                      Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          _dockAction(
-                            label: 'CC',
-                            tooltip: 'Subtitles',
-                            onTap: () => _openDrawer(_StudioTab.subtitles),
-                          ),
-                          _dockIcon(
-                            icon: Icons.graphic_eq_rounded,
-                            tooltip: 'Audio',
-                            onTap: () => _openDrawer(_StudioTab.audio),
-                          ),
-                          _dockIcon(
-                            icon: Icons.tune_rounded,
-                            tooltip: 'Picture & More',
-                            onTap: () => _openDrawer(_StudioTab.more),
-                          ),
-                          _dockIcon(
-                            icon: Icons.stay_current_portrait_rounded,
-                            tooltip: 'Rotate / Fit',
-                            onTap: widget.onRotate,
-                          ),
-                          if (widget.onPip != null)
-                            _dockAction(
-                              label: 'PiP',
-                              tooltip: 'Picture in picture',
-                              onTap: widget.onPip!,
-                            )
-                          else
-                            _dockIcon(
-                              icon: Icons.layers_outlined,
-                              tooltip: 'Sources',
-                              onTap: () => _openDrawer(_StudioTab.sources),
+                          IconButton(
+                            onPressed: widget.onLock,
+                            tooltip: 'Lock controls',
+                            icon: const Icon(
+                              Icons.lock_outline_rounded,
+                              color: Colors.white,
+                              size: 21,
                             ),
+                          ),
+                          const SizedBox(height: 4),
+                          Container(
+                            width: 50,
+                            padding: const EdgeInsets.symmetric(vertical: 8),
+                            decoration: BoxDecoration(
+                              color: const Color(0xD9121216),
+                              borderRadius: BorderRadius.circular(26),
+                              border: Border.all(color: Colors.white12),
+                            ),
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: _buildSideDockButtons(),
+                            ),
+                          ),
                         ],
                       ),
-                    ),
+                      if (!_dockRight) const SizedBox(width: 6),
+                    ],
+                    if (!_dockRight) _dockArrowBtn(),
                   ],
                 ),
               ),
@@ -550,6 +523,134 @@ class _StudioControlsOverlayState extends State<_StudioControlsOverlay> {
         ],
       ],
     );
+  }
+
+  Widget _dockArrowBtn() {
+    final pointInward = _dockRight ? !_dockCollapsed : _dockCollapsed;
+    return Material(
+      color: const Color(0xCC121216),
+      borderRadius: BorderRadius.circular(14),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(14),
+        onTap: () {
+          widget.onInteract();
+          setState(() => _dockCollapsed = !_dockCollapsed);
+        },
+        child: Container(
+          width: 26,
+          height: 42,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: Colors.white12),
+          ),
+          child: Icon(
+            pointInward
+                ? Icons.chevron_right_rounded
+                : Icons.chevron_left_rounded,
+            color: Colors.white,
+            size: 18,
+          ),
+        ),
+      ),
+    );
+  }
+
+  List<Widget> _buildSideDockButtons() {
+    final ids = sl<PlaybackPrefs>().studioSideDock;
+    final out = <Widget>[];
+    for (final id in ids) {
+      switch (id) {
+        case 'subtitles':
+          out.add(
+            _dockAction(
+              label: 'CC',
+              tooltip: 'Subtitles',
+              onTap: () => _openDrawer(_StudioTab.subtitles),
+            ),
+          );
+        case 'audio':
+          out.add(
+            _dockIcon(
+              icon: Icons.graphic_eq_rounded,
+              tooltip: 'Audio',
+              onTap: () => _openDrawer(_StudioTab.audio),
+            ),
+          );
+        case 'sources':
+          out.add(
+            _dockIcon(
+              icon: Icons.layers_outlined,
+              tooltip: 'Sources',
+              onTap: () => _openDrawer(_StudioTab.sources),
+            ),
+          );
+        case 'quality':
+          out.add(
+            _dockIcon(
+              icon: Icons.hd_outlined,
+              tooltip: 'Quality',
+              onTap: () => _openDrawer(_StudioTab.quality),
+            ),
+          );
+        case 'speed':
+          out.add(
+            _dockIcon(
+              icon: Icons.speed_rounded,
+              tooltip: 'Speed',
+              onTap: () => _openDrawer(_StudioTab.speed),
+            ),
+          );
+        case 'episodes':
+          if (widget.onEpisodes != null) {
+            out.add(
+              _dockIcon(
+                icon: Icons.playlist_play_rounded,
+                tooltip: 'Episodes',
+                onTap: () {
+                  widget.onInteract();
+                  widget.onEpisodes!();
+                },
+              ),
+            );
+          }
+        case 'rotate':
+          out.add(
+            _dockIcon(
+              icon: Icons.stay_current_portrait_rounded,
+              tooltip: 'Rotate / Fit',
+              onTap: widget.onRotate,
+            ),
+          );
+        case 'pip':
+          if (widget.onPip != null) {
+            out.add(
+              _dockAction(
+                label: 'PiP',
+                tooltip: 'Picture in picture',
+                onTap: widget.onPip!,
+              ),
+            );
+          }
+        case 'more':
+          out.add(
+            _dockIcon(
+              icon: Icons.tune_rounded,
+              tooltip: 'Picture & More',
+              onTap: () => _openDrawer(_StudioTab.more),
+            ),
+          );
+      }
+    }
+    if (out.isEmpty) {
+      out.add(
+        _dockIcon(
+          icon: Icons.tune_rounded,
+          tooltip: 'More',
+          onTap: () => _openDrawer(_StudioTab.more),
+        ),
+      );
+    }
+    return out;
   }
 
   Widget _circleBtn({

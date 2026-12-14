@@ -22,9 +22,23 @@ class PlayerControlsScreen extends StatefulWidget {
 
 class _PlayerControlsScreenState extends State<PlayerControlsScreen> {
   final PlaybackPrefs _prefs = sl<PlaybackPrefs>();
+  int _tab = 0; // 0 = Classic / MPV, 1 = Akatsuki Studio
   late List<String> _top;
   late List<String> _left;
   late List<String> _right;
+  late List<String> _studioDock;
+
+  static const _studioLabels = <String, (String label, IconData icon)>{
+    'subtitles': ('Subtitles (CC)', Icons.closed_caption_outlined),
+    'audio': ('Audio', Icons.graphic_eq_rounded),
+    'sources': ('Sources', Icons.layers_outlined),
+    'quality': ('Quality', Icons.hd_outlined),
+    'speed': ('Speed', Icons.speed_rounded),
+    'episodes': ('Episodes', Icons.playlist_play_rounded),
+    'rotate': ('Rotate / Fit', Icons.stay_current_portrait_rounded),
+    'pip': ('PiP', Icons.picture_in_picture_alt_rounded),
+    'more': ('More (Picture & Enhance)', Icons.tune_rounded),
+  };
 
   @override
   void initState() {
@@ -37,6 +51,7 @@ class _PlayerControlsScreenState extends State<PlayerControlsScreen> {
     _top = [...cfg.top];
     _left = [...cfg.left];
     _right = [...cfg.right];
+    _studioDock = [..._prefs.studioSideDock];
   }
 
   PlayerControlsConfig get _cfg =>
@@ -76,6 +91,12 @@ class _PlayerControlsScreenState extends State<PlayerControlsScreen> {
   });
 
   Future<void> _reset() async {
+    if (_tab == 1) {
+      await _prefs.resetStudioSideDock();
+      if (!mounted) return;
+      setState(() => _studioDock = [...PlaybackPrefs.defaultStudioSideDock]);
+      return;
+    }
     await _prefs.resetPlayerBar();
     if (!mounted) return;
     setState(() {
@@ -84,6 +105,8 @@ class _PlayerControlsScreenState extends State<PlayerControlsScreen> {
       _right = [...PlayerControlsConfig.defaultRight];
     });
   }
+
+  void _saveStudioDock() => _prefs.setStudioSideDock(_studioDock);
 
   @override
   Widget build(BuildContext context) {
@@ -105,6 +128,18 @@ class _PlayerControlsScreenState extends State<PlayerControlsScreen> {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(12, 4, 12, 32),
         children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(4, 4, 4, 12),
+            child: SegmentedButton<int>(
+              segments: const [
+                ButtonSegment(value: 0, label: Text('Classic / MPV')),
+                ButtonSegment(value: 1, label: Text('Akatsuki Studio')),
+              ],
+              selected: {_tab},
+              onSelectionChanged: (s) => setState(() => _tab = s.first),
+            ),
+          ),
+          if (_tab == 1) ..._buildStudioTab() else ...[
           _preview(),
           const SizedBox(height: 4),
           for (final slot in ControlSlot.values) ...[
@@ -124,9 +159,117 @@ class _PlayerControlsScreenState extends State<PlayerControlsScreen> {
               style: AppText.caption.copyWith(color: AppColors.textTertiary),
             ),
           ),
+          ],
         ],
       ),
     );
+  }
+
+  List<Widget> _buildStudioTab() {
+    final hidden = PlaybackPrefs.allStudioDockIds
+        .where((id) => !_studioDock.contains(id))
+        .toList();
+    return [
+      const SettingsSectionLabel('Side dock', first: true),
+      SettingsCard(
+        children: [
+          if (_studioDock.isEmpty)
+            const Padding(
+              padding: EdgeInsets.all(16),
+              child: Text(
+                'No buttons on side dock — add from Hidden below.',
+                style: TextStyle(color: AppColors.textTertiary),
+              ),
+            )
+          else
+            ReorderableListView.builder(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              itemCount: _studioDock.length,
+              onReorder: (oldIndex, newIndex) {
+                setState(() {
+                  if (newIndex > oldIndex) newIndex--;
+                  final item = _studioDock.removeAt(oldIndex);
+                  _studioDock.insert(newIndex, item);
+                });
+                _saveStudioDock();
+              },
+              itemBuilder: (_, i) {
+                final id = _studioDock[i];
+                final meta = _studioLabels[id] ?? (id, Icons.circle_outlined);
+                return ListTile(
+                  key: ValueKey('studio_dock_$id'),
+                  leading: Icon(meta.$2, color: AppColors.textPrimary),
+                  title: Text(meta.$1, style: AppText.body),
+                  trailing: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      IconButton(
+                        tooltip: 'Hide',
+                        icon: const Icon(
+                          Icons.remove_circle_outline,
+                          color: AppColors.textSecondary,
+                        ),
+                        onPressed: () {
+                          setState(() => _studioDock.remove(id));
+                          _saveStudioDock();
+                        },
+                      ),
+                      const Icon(
+                        Icons.drag_handle_rounded,
+                        color: AppColors.textTertiary,
+                      ),
+                    ],
+                  ),
+                );
+              },
+            ),
+        ],
+      ),
+      const SettingsSectionLabel('Hidden'),
+      SettingsCard(
+        children: [
+          if (hidden.isEmpty)
+            const Padding(
+              padding: EdgeInsets.all(16),
+              child: Text(
+                'All buttons are on the side dock.',
+                style: TextStyle(color: AppColors.textTertiary),
+              ),
+            )
+          else
+            for (final id in hidden)
+              ListTile(
+                leading: Icon(
+                  _studioLabels[id]?.$2 ?? Icons.circle_outlined,
+                  color: AppColors.textSecondary,
+                ),
+                title: Text(
+                  _studioLabels[id]?.$1 ?? id,
+                  style: AppText.body.copyWith(color: AppColors.textSecondary),
+                ),
+                trailing: IconButton(
+                  tooltip: 'Add to side dock',
+                  icon: const Icon(
+                    Icons.add_circle_outline,
+                    color: AppColors.accent,
+                  ),
+                  onPressed: () {
+                    setState(() => _studioDock.add(id));
+                    _saveStudioDock();
+                  },
+                ),
+              ),
+        ],
+      ),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(8, 14, 8, 0),
+        child: Text(
+          'All options (Sources, Quality, Audio, Subtitles, Speed, More) stay available inside the side drawer even when hidden from the side dock.',
+          style: AppText.caption.copyWith(color: AppColors.textTertiary),
+        ),
+      ),
+    ];
   }
 
   /// A miniature of both bars. Without it you're editing lists and guessing

@@ -304,6 +304,38 @@ class PlaybackPrefs {
   Future<void> setStudioEnhancePreset(String value) =>
       _box.put('studioEnhancePreset', value);
 
+  static const List<String> defaultStudioSideDock = [
+    'subtitles',
+    'audio',
+    'more',
+    'episodes',
+    'pip',
+  ];
+
+  static const List<String> allStudioDockIds = [
+    'subtitles',
+    'audio',
+    'sources',
+    'quality',
+    'speed',
+    'episodes',
+    'rotate',
+    'pip',
+    'more',
+  ];
+
+  /// Ordered action IDs shown on Akatsuki Studio's side dock.
+  List<String> get studioSideDock {
+    final raw = (_box.get('studioSideDock') as List?)?.cast<String>();
+    if (raw == null || raw.isEmpty) return defaultStudioSideDock;
+    return raw.where(allStudioDockIds.contains).toList();
+  }
+
+  Future<void> setStudioSideDock(List<String> ids) =>
+      _box.put('studioSideDock', ids);
+
+  Future<void> resetStudioSideDock() => _box.delete('studioSideDock');
+
   /// Whether to automatically start the next episode when one finishes.
   bool get autoplayNext => _box.get('autoplayNext', defaultValue: true) as bool;
   Future<void> setAutoplayNext(bool value) => _box.put('autoplayNext', value);

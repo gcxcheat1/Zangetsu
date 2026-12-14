@@ -763,7 +763,10 @@ class _DetailViewState extends State<_DetailView>
         return;
       }
       final prefs = sl<PlaybackPrefs>();
-      if (prefs.externalPlayerPackage.isNotEmpty) return;
+      if (prefs.externalPlayerPackage.isNotEmpty &&
+          prefs.externalPlayerPackage != PlaybackPrefs.studioPlayerId) {
+        return;
+      }
       _playerWarmupPool = sl<MpvPlayerPool>();
       _playerWarmupPool!.warmUp(libass: prefs.styledSubtitles);
     });
@@ -1818,7 +1821,8 @@ class _DetailViewState extends State<_DetailView>
         index < episodes.length &&
         (askFirst ||
             (playerPackage.isNotEmpty &&
-                playerPackage != PlaybackPrefs.androidPlayerId))) {
+                playerPackage != PlaybackPrefs.androidPlayerId &&
+                playerPackage != PlaybackPrefs.studioPlayerId))) {
       final ep = episodes[index];
       final picked = await _pickMirror(
         ep,
