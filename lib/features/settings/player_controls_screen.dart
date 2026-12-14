@@ -250,7 +250,7 @@ class _PlayerControlsScreenState extends State<PlayerControlsScreen> {
                 ),
                 trailing: IconButton(
                   tooltip: 'Add to side dock',
-                  icon: const Icon(
+                  icon: Icon(
                     Icons.add_circle_outline,
                     color: AppColors.accent,
                   ),
