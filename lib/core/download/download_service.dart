@@ -77,6 +77,9 @@ bool _iosOnBackground(ServiceInstance service) => true;
 @pragma('vm:entry-point')
 void downloadServiceOnStart(ServiceInstance service) async {
   DartPluginRegistrant.ensureInitialized();
+  if (service is AndroidServiceInstance) {
+    service.setAsForegroundService();
+  }
 
   final dio = Dio(
     BaseOptions(

@@ -4,6 +4,8 @@ import 'package:flutter/foundation.dart' show Listenable, listEquals;
 import 'package:flutter/material.dart';
 
 import '../../core/di/injector.dart';
+import '../../core/lnreader/lnreader_manager.dart';
+import '../../core/mangayomi/mangayomi_manager.dart';
 import '../../core/mihon/mihon_manager.dart';
 import '../../core/stremio/stremio_manager.dart';
 import '../../core/stremio/stremio_provider.dart';
@@ -105,6 +107,7 @@ class SourceCatalogueHomeContentState
   String? _sourceId;
   List<HomeSection>? _sections;
   bool _loading = false;
+  bool _bootingSources = false;
   bool _failed = false;
   bool _openingItem = false;
   int _generation = 0;
@@ -113,6 +116,8 @@ class SourceCatalogueHomeContentState
     if (sl.isRegistered<CloudStreamManager>()) sl<CloudStreamManager>(),
     if (sl.isRegistered<AniyomiManager>()) sl<AniyomiManager>(),
     if (sl.isRegistered<MihonManager>()) sl<MihonManager>(),
+    if (sl.isRegistered<MangayomiManager>()) sl<MangayomiManager>(),
+    if (sl.isRegistered<LnReaderManager>()) sl<LnReaderManager>(),
   ]);
   ViewerProfileStore? _profiles;
   Timer? _sectionUpdateTimer;
@@ -140,7 +145,32 @@ class SourceCatalogueHomeContentState
     _sourceId = _chooseSourceId(widget.initialSourceId);
     _nativeSources.addListener(_onNativeSourcesChanged);
     _rememberSource();
+    final preferred = widget.initialSourceId ??
+        (sl.isRegistered<ActiveSourceCubit>()
+            ? sl<ActiveSourceCubit>().state
+            : null);
+    final missingPreferred =
+        preferred != null &&
+        preferred.isNotEmpty &&
+        !_sources.any((s) => s.id == preferred);
+    if (_sources.isEmpty || missingPreferred) {
+      _bootingSources = true;
+      unawaited(_warmSources());
+    }
     if (_sourceId != null) _load(reset: true);
+  }
+
+  Future<void> _warmSources() async {
+    try {
+      await ensureAllSourcesLoaded();
+    } catch (_) {}
+    if (!mounted) return;
+    final previous = _sourceId;
+    final changed = _updateSources();
+    setState(() => _bootingSources = false);
+    if (_sourceId != null && (changed || _sourceId != previous || _sections == null)) {
+      unawaited(_load(reset: _sourceId != previous));
+    }
   }
 
   @override
@@ -528,7 +558,13 @@ class SourceCatalogueHomeContentState
   Widget _content(List<HomeSection> sections) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      if (_sources.isEmpty && _sourceId == 'stremio')
+      if (_sources.isEmpty && _bootingSources)
+        Column(
+          key: const ValueKey('source-catalogue-booting'),
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [for (var i = 0; i < 3; i++) _shimmerRow()],
+        )
+      else if (_sources.isEmpty && _sourceId == 'stremio')
         _stremioEmptyState()
       else if (_sources.isEmpty)
         _emptyState(

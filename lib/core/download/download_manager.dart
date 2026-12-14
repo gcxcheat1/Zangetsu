@@ -568,6 +568,26 @@ class DownloadManager extends ChangeNotifier with WidgetsBindingObserver {
 
   /// Persist a [DownloadStatus.queued] record for each episode, then resolve +
   /// enqueue them in the background. Safe to not await.
+  bool _askedBatteryOpt = false;
+
+  Future<void> _ensureBackgroundPermissions() async {
+    try {
+      await Permission.notification.request();
+    } catch (_) {}
+    if (!_downloadPrefs.downloadInBackground ||
+        !Platform.isAndroid ||
+        _askedBatteryOpt) {
+      return;
+    }
+    _askedBatteryOpt = true;
+    try {
+      final status = await Permission.ignoreBatteryOptimizations.status;
+      if (!status.isGranted) {
+        await Permission.ignoreBatteryOptimizations.request();
+      }
+    } catch (_) {}
+  }
+
   Future<void> enqueueEpisodes({
     required String sourceId,
     required String showId,
@@ -581,10 +601,7 @@ class DownloadManager extends ChangeNotifier with WidgetsBindingObserver {
     required int nowMs,
     int? malId,
   }) async {
-    // Best-effort notification permission so the progress notification shows.
-    try {
-      await Permission.notification.request();
-    } catch (_) {}
+    await _ensureBackgroundPermissions();
 
     // First-episode-first: dispatch in (season, number) order so E1 resolves +
     // starts before later episodes, regardless of selection order upstream.
@@ -628,8 +645,13 @@ class DownloadManager extends ChangeNotifier with WidgetsBindingObserver {
     }
     notifyListeners();
 
-    for (final rec in pending) {
-      await _resolveAndEnqueue(rec);
+    const resolveConcurrency = 4;
+    for (var i = 0; i < pending.length; i += resolveConcurrency) {
+      final batch = pending.sublist(
+        i,
+        (i + resolveConcurrency).clamp(0, pending.length),
+      );
+      await Future.wait(batch.map(_resolveAndEnqueue));
     }
   }
 
@@ -651,9 +673,7 @@ class DownloadManager extends ChangeNotifier with WidgetsBindingObserver {
     int? malId,
     List<VideoSource> fallbacks = const [],
   }) async {
-    try {
-      await Permission.notification.request();
-    } catch (_) {}
+    await _ensureBackgroundPermissions();
     // Carry the outgoing file on the new record so it survives a restart —
     // in memory it was lost if the app died mid re-download, stranding the old
     // file for good. A previous supersededPath wins if this record never got a
