@@ -273,6 +273,7 @@ class _SmartBatchDownloadDialogState extends State<_SmartBatchDownloadDialog> {
 
   bool _probing = true;
   bool _queueing = false;
+  bool _canceled = false;
   int _resolvedCount = 0;
   int _totalToResolve = 0;
   String? _statusNote;
@@ -426,7 +427,9 @@ class _SmartBatchDownloadDialogState extends State<_SmartBatchDownloadDialog> {
     final hit = _sourceCache[key];
     if (hit != null) return hit;
     try {
-      final list = await widget.resolve(ep);
+      final list = await widget
+          .resolve(ep)
+          .timeout(const Duration(seconds: 8));
       _sourceCache[key] = list;
       return list;
     } catch (_) {
@@ -435,7 +438,10 @@ class _SmartBatchDownloadDialogState extends State<_SmartBatchDownloadDialog> {
   }
 
   Future<void> _loadStorageAndProbe() async {
-    setState(() => _probing = true);
+    setState(() {
+      _probing = true;
+      _statusNote = 'Checking servers & storage...';
+    });
     final prefs = sl<DownloadPrefs>();
     final freeFuture = StorageInfo.freeBytes(
       destination: prefs.locationUri,
@@ -448,27 +454,29 @@ class _SmartBatchDownloadDialogState extends State<_SmartBatchDownloadDialog> {
     if (eps.isNotEmpty) {
       sampleEp = eps.first;
       sample = await _resolveCached(sampleEp);
+      if (_canceled || !mounted) return;
       // Probe servers concurrently with lightweight HEAD checks for fastest server.
       unawaited(_probeServerSpeeds(sample));
     }
 
     final free = await freeFuture;
-    int? perEp;
+    if (_canceled || !mounted) return;
+    _absorbMetadata(sample);
+    setState(() {
+      _freeBytes = free;
+      _probing = false;
+      _statusNote = null;
+    });
+
     if (sample.isNotEmpty) {
       final est = await estimateEpisodeBytes(
         sample.first,
         runtimeMinutes: sampleEp?.runtimeMinutes,
-      );
-      perEp = est?.bytes;
+      ).timeout(const Duration(seconds: 3), onTimeout: () => null);
+      if (mounted && !_canceled && est != null) {
+        setState(() => _sizePerEpBytes = est.bytes);
+      }
     }
-
-    if (!mounted) return;
-    _absorbMetadata(sample);
-    setState(() {
-      _freeBytes = free;
-      _sizePerEpBytes = perEp;
-      _probing = false;
-    });
   }
 
   void _absorbMetadata(List<VideoSource> sources) {
@@ -654,11 +662,12 @@ class _SmartBatchDownloadDialogState extends State<_SmartBatchDownloadDialog> {
     var cursor = 0;
     Future<void> worker() async {
       while (true) {
-        if (!mounted) return;
+        if (_canceled || !mounted) return;
         final idx = cursor++;
         if (idx >= toProcess.length) return;
         final ep = toProcess[idx];
         final rawSources = await _resolveCached(ep);
+        if (_canceled || !mounted) return;
         final playable = rawSources
             .where((s) => s.container != SourceContainer.torrent)
             .toList();
@@ -1119,6 +1128,23 @@ class _SmartBatchDownloadDialogState extends State<_SmartBatchDownloadDialog> {
                   ),
                 ],
               ),
+              if (_probing || _queueing) ...[
+                const SizedBox(height: 10),
+                LinearProgressIndicator(
+                  value: _queueing && _totalToResolve > 0
+                      ? _resolvedCount / _totalToResolve
+                      : null,
+                  color: AppColors.accent,
+                  backgroundColor: AppColors.surface2,
+                ),
+                if (_statusNote != null) ...[
+                  const SizedBox(height: 4),
+                  Text(
+                    _statusNote!,
+                    style: AppText.caption.copyWith(color: AppColors.accent),
+                  ),
+                ],
+              ],
               const SizedBox(height: 14),
               Flexible(
                 child: SingleChildScrollView(
@@ -1523,25 +1549,6 @@ class _SmartBatchDownloadDialogState extends State<_SmartBatchDownloadDialog> {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),
-                      if (_probing || _queueing) ...[
-                        const SizedBox(height: 10),
-                        LinearProgressIndicator(
-                          value: _queueing && _totalToResolve > 0
-                              ? _resolvedCount / _totalToResolve
-                              : null,
-                          color: AppColors.accent,
-                          backgroundColor: AppColors.surface2,
-                        ),
-                        if (_statusNote != null) ...[
-                          const SizedBox(height: 4),
-                          Text(
-                            _statusNote!,
-                            style: AppText.caption.copyWith(
-                              color: AppColors.accent,
-                            ),
-                          ),
-                        ],
-                      ],
                     ],
                   ),
                 ),
@@ -1553,9 +1560,10 @@ class _SmartBatchDownloadDialogState extends State<_SmartBatchDownloadDialog> {
                 children: [
                   Expanded(
                     child: TextButton(
-                      onPressed: _queueing
-                          ? null
-                          : () => Navigator.of(context).pop(),
+                      onPressed: () {
+                        _canceled = true;
+                        Navigator.of(context).pop();
+                      },
                       child: const Text('Cancel'),
                     ),
                   ),
@@ -1571,7 +1579,7 @@ class _SmartBatchDownloadDialogState extends State<_SmartBatchDownloadDialog> {
                           borderRadius: BorderRadius.circular(12),
                         ),
                       ),
-                      onPressed: (_queueing || selected.isEmpty)
+                      onPressed: (_probing || _queueing || selected.isEmpty)
                           ? null
                           : _startSmartQueue,
                       child: Text('Queue ${selected.length} episodes'),

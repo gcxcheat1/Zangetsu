@@ -570,6 +570,10 @@ class DownloadManager extends ChangeNotifier with WidgetsBindingObserver {
   /// enqueue them in the background. Safe to not await.
   bool _askedBatteryOpt = false;
 
+  /// Requests notification + battery-optimization exemption when background
+  /// downloads are enabled.
+  Future<void> ensureBackgroundPermissions() => _ensureBackgroundPermissions();
+
   Future<void> _ensureBackgroundPermissions() async {
     try {
       await Permission.notification.request();
@@ -2015,13 +2019,13 @@ class DownloadManager extends ChangeNotifier with WidgetsBindingObserver {
     }
     final now = DateTime.now().millisecondsSinceEpoch;
     final lastWrite = _lastProgressBoxWriteMs[rec.id] ?? 0;
-    if (now - lastWrite >= 2000) {
+    if (now - lastWrite >= 5000) {
       _lastProgressBoxWriteMs[rec.id] = now;
       _box.put(rec.id, rec.toMap());
     }
     final delta = (rec.progress - (prev?.progress ?? -1)).abs();
-    final notifyGap = isPlaybackActive ? 1200 : 450;
-    if (delta >= 0.005 && now - _lastProgressNotifyMs >= notifyGap) {
+    final notifyGap = isPlaybackActive ? 1500 : 900;
+    if (delta >= 0.01 && now - _lastProgressNotifyMs >= notifyGap) {
       _lastProgressNotifyMs = now;
       _deferredNotifyWhilePlaying = false;
       notifyListeners();

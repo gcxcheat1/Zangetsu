@@ -354,6 +354,9 @@ class _DownloadsScreenState extends State<DownloadsScreen>
                   onChanged: (v) async {
                     setSheet(() => downloadInBackground = v);
                     await prefs.setDownloadInBackground(v);
+                    if (v) {
+                      await sl<DownloadManager>().ensureBackgroundPermissions();
+                    }
                   },
                 ),
                 const SizedBox(height: 12),

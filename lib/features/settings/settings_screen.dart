@@ -1085,12 +1085,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
           value: sl<DownloadPrefs>().downloadInBackground,
           onChanged: (v) async {
             await sl<DownloadPrefs>().setDownloadInBackground(v);
+            if (v) {
+              await sl<DownloadManager>().ensureBackgroundPermissions();
+            }
             if (mounted) setState(() {});
           },
         ),
         onTap: () async {
           final next = !sl<DownloadPrefs>().downloadInBackground;
           await sl<DownloadPrefs>().setDownloadInBackground(next);
+          if (next) {
+            await sl<DownloadManager>().ensureBackgroundPermissions();
+          }
           if (mounted) setState(() {});
         },
       ),
