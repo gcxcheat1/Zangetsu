@@ -64,6 +64,7 @@ import '../../core/ui/app_dialog.dart';
 import '../../core/ui/settings_widgets.dart';
 import '../../core/ui/settings_search_target.dart';
 import 'download_location_screen.dart';
+import '../../core/download/download_manager.dart';
 import '../../core/download/download_prefs.dart';
 import '../../core/tv/tv_list_focusable.dart';
 
