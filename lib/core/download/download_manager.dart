@@ -653,13 +653,14 @@ class DownloadManager extends ChangeNotifier with WidgetsBindingObserver {
     }
     notifyListeners();
 
-    const resolveConcurrency = 4;
+    const resolveConcurrency = 3;
     for (var i = 0; i < pending.length; i += resolveConcurrency) {
       final batch = pending.sublist(
         i,
         (i + resolveConcurrency).clamp(0, pending.length),
       );
       await Future.wait(batch.map(_resolveAndEnqueue));
+      await Future<void>.delayed(Duration.zero);
     }
   }
 
@@ -2019,12 +2020,12 @@ class DownloadManager extends ChangeNotifier with WidgetsBindingObserver {
     }
     final now = DateTime.now().millisecondsSinceEpoch;
     final lastWrite = _lastProgressBoxWriteMs[rec.id] ?? 0;
-    if (now - lastWrite >= 5000) {
+    if (now - lastWrite >= 8000) {
       _lastProgressBoxWriteMs[rec.id] = now;
       _box.put(rec.id, rec.toMap());
     }
     final delta = (rec.progress - (prev?.progress ?? -1)).abs();
-    final notifyGap = isPlaybackActive ? 1500 : 900;
+    final notifyGap = isPlaybackActive ? 1800 : 1200;
     if (delta >= 0.01 && now - _lastProgressNotifyMs >= notifyGap) {
       _lastProgressNotifyMs = now;
       _deferredNotifyWhilePlaying = false;

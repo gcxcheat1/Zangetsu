@@ -411,8 +411,8 @@ class _StudioControlsOverlayState extends State<_StudioControlsOverlay> {
                 ? Duration.zero
                 : const Duration(milliseconds: 220),
             curve: Curves.easeOutCubic,
-            top: 48,
-            bottom: 64,
+            top: 8,
+            bottom: 16,
             right: _dockRight
                 ? (12 - _dragOffsetX).clamp(6.0, size.width - 76)
                 : null,
@@ -422,8 +422,8 @@ class _StudioControlsOverlayState extends State<_StudioControlsOverlay> {
             child: Align(
               alignment: Alignment(
                 0,
-                (_dockY + (_dragOffsetY / ((size.height - 140).clamp(120.0, 900.0) / 2)))
-                    .clamp(-0.85, 0.85),
+                (_dockY + (_dragOffsetY / ((size.height - 60).clamp(120.0, 900.0) / 2)))
+                    .clamp(-1.0, 1.0),
               ),
               child: GestureDetector(
                 onPanUpdate: (d) {
@@ -438,8 +438,8 @@ class _StudioControlsOverlayState extends State<_StudioControlsOverlay> {
                   final nextRight = _dockRight
                       ? _dragOffsetX > -threshold
                       : _dragOffsetX > threshold;
-                  final trackH = (size.height - 140).clamp(120.0, 900.0) / 2;
-                  final nextY = (_dockY + (_dragOffsetY / trackH)).clamp(-0.8, 0.8);
+                  final trackH = (size.height - 60).clamp(120.0, 900.0) / 2;
+                  final nextY = (_dockY + (_dragOffsetY / trackH)).clamp(-1.0, 1.0);
                   setState(() {
                     _dockRight = nextRight;
                     _dockY = nextY;
@@ -893,7 +893,11 @@ class _StudioSideDrawer extends StatelessWidget {
   }
 
   Widget _sourcesTab() {
-    final sources = controller.state.sources;
+    final seenUrls = <String>{};
+    final sources = [
+      for (final s in controller.state.sources)
+        if (seenUrls.add(s.url)) s,
+    ];
     final active = controller.state.active;
     if (sources.isEmpty) {
       return const Center(
@@ -931,7 +935,51 @@ class _StudioSideDrawer extends StatelessWidget {
   }
 
   Widget _qualityTab() {
-    final sources = controller.state.sources;
+    final hlsVariants = controller.state.qualities;
+    if (hlsVariants.isNotEmpty) {
+      final seenQ = <String>{};
+      final uniqueVariants = [
+        for (final v in hlsVariants)
+          if (seenQ.add(v.quality.trim().toLowerCase())) v,
+      ];
+      final activeQ = controller.state.activeQuality;
+      return ListView(
+        children: [
+          _optionCard(
+            selected: activeQ == null,
+            title: 'Auto (adaptive)',
+            subtitle: 'Automatically adjusts to your connection',
+            onTap: () {
+              controller.selectQuality(null);
+              onClose();
+            },
+          ),
+          const SizedBox(height: 8),
+          for (final v in uniqueVariants) ...[
+            _optionCard(
+              selected: activeQ?.url == v.url,
+              title: v.quality,
+              subtitle: v.bandwidth > 0
+                  ? '${(v.bandwidth / 1000000).toStringAsFixed(1)} Mbps'
+                  : 'HLS stream',
+              onTap: () {
+                controller.selectQuality(v);
+                onClose();
+              },
+            ),
+            const SizedBox(height: 8),
+          ],
+        ],
+      );
+    }
+
+    final seenQuality = <String>{};
+    final sources = [
+      for (final s in controller.state.sources)
+        if ((s.quality ?? '').trim().isNotEmpty &&
+            seenQuality.add(s.quality!.trim().toLowerCase()))
+          s,
+    ];
     final active = controller.state.active;
     return ListView(
       children: [
@@ -942,19 +990,18 @@ class _StudioSideDrawer extends StatelessWidget {
           onTap: onClose,
         ),
         const SizedBox(height: 8),
-        for (final s in sources)
-          if (s.quality != null && s.quality!.isNotEmpty) ...[
-            _optionCard(
-              selected: active?.url == s.url,
-              title: s.quality!,
-              subtitle: s.label ?? '',
-              onTap: () {
-                controller.switchSource(s);
-                onClose();
-              },
-            ),
-            const SizedBox(height: 8),
-          ],
+        for (final s in sources) ...[
+          _optionCard(
+            selected: active?.url == s.url,
+            title: s.quality!,
+            subtitle: s.label ?? '',
+            onTap: () {
+              controller.switchSource(s);
+              onClose();
+            },
+          ),
+          const SizedBox(height: 8),
+        ],
       ],
     );
   }

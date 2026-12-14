@@ -88,8 +88,8 @@ void downloadServiceOnStart(ServiceInstance service) async {
             'Mozilla/5.0 (Linux; Android 13; Mobile) AppleWebKit/537.36 '
             '(KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36',
       },
-      connectTimeout: const Duration(seconds: 20),
-      receiveTimeout: const Duration(seconds: 60),
+      connectTimeout: const Duration(seconds: 12),
+      receiveTimeout: const Duration(seconds: 20),
     ),
   );
   final hls = HlsDownloader(dio);
@@ -203,7 +203,7 @@ void downloadServiceOnStart(ServiceInstance service) async {
           latestTotal = estTotal;
           final now = DateTime.now().millisecondsSinceEpoch;
           final pct = (p * 100).floor();
-          final ipcGap = playbackActive ? 1000 : 500;
+          final ipcGap = playbackActive ? 1500 : 900;
           if (p >= 1.0 ||
               (now - lastInvokeMs >= ipcGap &&
                   (pct != lastInvokePct || now - lastInvokeMs >= 1500))) {
