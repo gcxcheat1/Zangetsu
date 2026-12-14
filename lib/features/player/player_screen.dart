@@ -92,6 +92,7 @@ import '../../l10n/l10n.dart';
 part 'player_cast_panel.dart';
 part 'player_overlays.dart';
 part 'player_controls_overlay.dart';
+part 'studio_player_overlay.dart';
 part 'player_seek_bar.dart';
 part 'player_controls_widgets.dart';
 part 'player_episodes_panel.dart';
@@ -4807,7 +4808,49 @@ class _PlayerScreenState extends State<PlayerScreen> {
                       curve: Curves.easeOutCubic,
                       child: IgnorePointer(
                         ignoring: !_controlsVisible,
-                        child: _ControlsOverlay(
+                        child: _chosenPlayer == PlaybackPrefs.studioPlayerId
+                            ? _StudioControlsOverlay(
+                                controller: _c,
+                                state: state,
+                                visible: _controlsVisible,
+                                showTitle: widget.showTitle,
+                                duration: _duration,
+                                zoomLabel: _fits[_fitIndex].$2,
+                                onDurationChanged: (d) {
+                                  if (mounted && d != _duration) {
+                                    setState(() => _duration = d);
+                                  }
+                                },
+                                onInteract: _bumpControls,
+                                onRotate: _toggleOrientation,
+                                onBack: _handlePlayerBack,
+                                onLock: _toggleLock,
+                                onZoom: _cycleFit,
+                                onPrev: _c.state.currentIndex > 0
+                                    ? () {
+                                        _c.playPrevious();
+                                        _bumpControls();
+                                      }
+                                    : null,
+                                onNext: _c.hasPlayableNext
+                                    ? () {
+                                        _c.playNext();
+                                        _bumpControls();
+                                      }
+                                    : null,
+                                megaSkipEnabled: _megaSkipEnabled,
+                                megaSkipSeconds: _megaSkipSeconds,
+                                onMegaSkip: _megaSkip,
+                                onEpisodes: _c.episodes.length > 1
+                                    ? _openEpisodesPanel
+                                    : null,
+                                onMinimize: _minimizeAction,
+                                onPip: _pipSupported ? _enterPip : null,
+                                fitIndex: _fitIndex,
+                                onSetFitIndex: (idx) =>
+                                    setState(() => _fitIndex = idx),
+                              )
+                            : _ControlsOverlay(
                           controller: _c,
                           state: state,
                           visible: _controlsVisible,

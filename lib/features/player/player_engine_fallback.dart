@@ -23,6 +23,9 @@ PhonePlayerRoute resolvePhonePlayerRoute({
   required String chosenPlayer,
   VideoSource? initialSource,
 }) {
+  if (chosenPlayer == PlaybackPrefs.studioPlayerId) {
+    return PhonePlayerRoute.inApp;
+  }
   if (isAndroid && chosenPlayer == PlaybackPrefs.androidPlayerId) {
     // A torrent seed can't be handed to ExoPlayer — open it in mpv (which
     // streams torrents) instead of failing in native first. Episode-list

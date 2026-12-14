@@ -868,11 +868,23 @@ class PlayerCubit extends Cubit<PlayerState> {
         //  • analyzeduration=2000000 (2s) — cap FFmpeg's pre-play stream probe
         //    so the first frame appears sooner. 2s is ample to detect audio+
         //    video on normal streams; raise it if a source ever loses a track.
+        final isStudioEngine =
+            sl<PlaybackPrefs>().externalPlayerPackage ==
+            PlaybackPrefs.studioPlayerId;
         await p.setProperty(
           'demuxer-lavf-o',
-          'extension_picky=0,allowed_extensions=ALL,http_persistent=0,'
-              'analyzeduration=1000000,probesize=524288',
+          isStudioEngine
+              ? 'extension_picky=0,allowed_extensions=ALL,http_persistent=1,'
+                    'reconnect=1,reconnect_streamed=1,reconnect_delay_max=5,'
+                    'analyzeduration=1200000,probesize=1048576'
+              : 'extension_picky=0,allowed_extensions=ALL,http_persistent=0,'
+                    'analyzeduration=1000000,probesize=524288',
         );
+        if (isStudioEngine) {
+          await p.setProperty('demuxer-lavf-probescore', '20');
+          await p.setProperty('video-sync', 'audio');
+          await p.setProperty('framedrop', 'vo');
+        }
         // ── Anti-buffering: prefetch a LARGE read-ahead. ──────────────────
         // mpv's default read-ahead is ~1s, so any CDN/network dip — made worse
         // by http_persistent=0's per-segment reconnects — stalls playback
@@ -907,7 +919,13 @@ class PlayerCubit extends Cubit<PlayerState> {
         // Decoder is user-selectable (Settings → Playback → Video decoder).
         // Default 'hw' → 'mediacodec-copy' (unchanged); 'sw' → software decode
         // for streams the hardware decoder chokes on.
-        await p.setProperty('hwdec', sl<PlaybackPrefs>().hwdecValue);
+        await p.setProperty(
+          'hwdec',
+          sl<PlaybackPrefs>().externalPlayerPackage ==
+                  PlaybackPrefs.studioPlayerId
+              ? 'auto-copy'
+              : sl<PlaybackPrefs>().hwdecValue,
+        );
         // Lighten the SOFTWARE (libavcodec) decode path so streams that fall
         // back to CPU — odd scraped codecs, malformed HLS, or the 'Software'
         // decoder setting — stutter less. Inert while hardware-decoding (the
@@ -1356,7 +1374,13 @@ class PlayerCubit extends Cubit<PlayerState> {
     final p = player.platform;
     if (p is NativePlayer) {
       try {
-        await p.setProperty('hwdec', sl<PlaybackPrefs>().hwdecValue);
+        await p.setProperty(
+          'hwdec',
+          sl<PlaybackPrefs>().externalPlayerPackage ==
+                  PlaybackPrefs.studioPlayerId
+              ? 'auto-copy'
+              : sl<PlaybackPrefs>().hwdecValue,
+        );
       } catch (_) {}
     }
   }

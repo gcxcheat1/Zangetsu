@@ -251,6 +251,7 @@ class PlaybackPrefs {
   static final remoteSkipChanges = ValueNotifier<int>(0);
   static const String boxName = 'playback_prefs';
   static const String androidPlayerId = 'zangetsu.android.player';
+  static const String studioPlayerId = 'zangetsu.studio.player';
 
   /// Opens the prefs box. Call once during app bootstrap before constructing.
   static Future<void> init() async {
@@ -290,6 +291,18 @@ class PlaybackPrefs {
       (_box.get('defaultAspectRatio') as String?) ?? 'fit';
   Future<void> setDefaultAspectRatio(String value) =>
       _box.put('defaultAspectRatio', value);
+
+  /// Last dragged side for Akatsuki Studio's side dock (true = right, false = left).
+  bool get studioSideRight =>
+      _box.get('studioSideRight', defaultValue: true) as bool;
+  Future<void> setStudioSideRight(bool value) =>
+      _box.put('studioSideRight', value);
+
+  /// Video enhance preset for Akatsuki Studio ('natural'|'vivid'|'bright'|'custom').
+  String get studioEnhancePreset =>
+      (_box.get('studioEnhancePreset') as String?) ?? 'natural';
+  Future<void> setStudioEnhancePreset(String value) =>
+      _box.put('studioEnhancePreset', value);
 
   /// Whether to automatically start the next episode when one finishes.
   bool get autoplayNext => _box.get('autoplayNext', defaultValue: true) as bool;
