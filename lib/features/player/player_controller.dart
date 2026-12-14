@@ -873,15 +873,10 @@ class PlayerCubit extends Cubit<PlayerState> {
             PlaybackPrefs.studioPlayerId;
         await p.setProperty(
           'demuxer-lavf-o',
-          isStudioEngine
-              ? 'extension_picky=0,allowed_extensions=ALL,http_persistent=1,'
-                    'reconnect=1,reconnect_streamed=1,reconnect_delay_max=5,'
-                    'analyzeduration=1200000,probesize=1048576'
-              : 'extension_picky=0,allowed_extensions=ALL,http_persistent=0,'
-                    'analyzeduration=1000000,probesize=524288',
+          'extension_picky=0,allowed_extensions=ALL,http_persistent=0,'
+              'analyzeduration=1500000',
         );
         if (isStudioEngine) {
-          await p.setProperty('demuxer-lavf-probescore', '20');
           await p.setProperty('video-sync', 'audio');
           await p.setProperty('framedrop', 'vo');
         }
@@ -3043,8 +3038,9 @@ class PlayerCubit extends Cubit<PlayerState> {
     // which is what ExoPlayer does natively. Any failure keeps the original url.
     _audioRenditions = const [];
     _keptAudioUri = null;
+    final isHls = s.container == SourceContainer.hls || looksLikeHlsUrl(s.url);
     var trimmedLocal = false;
-    if (playUrlOverride == null && s.container == SourceContainer.hls) {
+    if (playUrlOverride == null && isHls) {
       final trimmed = await _trimMasterAudio(s);
       if (g != _gen || isClosed || !_lifecycle.canContinue(openToken)) return;
       if (trimmed != null) {
@@ -3066,7 +3062,6 @@ class PlayerCubit extends Cubit<PlayerState> {
           _softwareDecoderFallbackActive = softwareDecodeRetry;
         });
       }
-      final isHls = s.container == SourceContainer.hls;
       // Opening a LOCAL playlist makes FFmpeg clamp nested protocols to
       // 'file,crypto,data', so the https renditions inside it are refused
       // ("Protocol 'https' not on whitelist"). Re-allow them for that case only.

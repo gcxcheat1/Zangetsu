@@ -910,6 +910,18 @@ class _PlaybackSettingsScreenState extends State<PlaybackSettingsScreen> {
                 ),
               ),
               _toggleRow(
+                icon: Icons.dns_outlined,
+                title: context.l10n.chooseLinkFirst,
+                subtitle: _prefs.chooseLinkFirst
+                    ? 'Ask which server to play before opening'
+                    : 'Auto (play fastest working server)',
+                value: _prefs.chooseLinkFirst,
+                onChanged: (v) async {
+                  await _prefs.setChooseLinkFirst(v);
+                  if (mounted) setState(() {});
+                },
+              ),
+              _toggleRow(
                 icon: Icons.history_outlined,
                 title: context.l10n.resumePlayback,
                 subtitle: context.l10n.continueFromWhereYouLeftOff,

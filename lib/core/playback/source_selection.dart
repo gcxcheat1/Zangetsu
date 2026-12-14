@@ -62,6 +62,12 @@ int? resolutionPx(String? label) {
 /// Switching streams once playback is already running would be a different
 /// file — different server, audio and subtitles — which is never what a
 /// quality preference means.
+bool _isHlsSource(VideoSource s) {
+  if (s.container == SourceContainer.hls) return true;
+  final path = (Uri.tryParse(s.url)?.path ?? s.url).toLowerCase();
+  return path.endsWith('.m3u8') || s.url.toLowerCase().contains('.m3u8');
+}
+
 VideoSource? pickDefault(
   List<VideoSource> sources, {
   AudioKind prefer = AudioKind.sub,
@@ -69,7 +75,10 @@ VideoSource? pickDefault(
 }) {
   if (sources.isEmpty) return null;
   final preferred = sortByQuality(sourcesForKind(sources, prefer));
-  final pool = preferred.isNotEmpty ? preferred : sortByQuality(sources);
+  final rawPool = preferred.isNotEmpty ? preferred : sortByQuality(sources);
+  // Prefer direct/non-HLS formats first; fall back to HLS only when none exist.
+  final nonHls = rawPool.where((s) => !_isHlsSource(s)).toList();
+  final pool = nonHls.isNotEmpty ? nonHls : rawPool;
 
   final want = resolutionPx(preferQuality);
   if (want != null) {
