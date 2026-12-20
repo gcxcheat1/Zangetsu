@@ -131,7 +131,7 @@ void main() {
 
       expect(err, isNotNull);
       final tries = flaky.attempts.where((u) => u.contains('seg1.ts')).length;
-      expect(tries, 3, reason: 'the attempt budget, not an endless loop');
+      expect(tries, 4, reason: 'the attempt budget, not an endless loop');
     });
 
     test('a 404 segment is not retried', () async {

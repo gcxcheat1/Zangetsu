@@ -313,9 +313,15 @@ class PlaybackPrefs {
   static const List<String> defaultStudioSideDock = [
     'subtitles',
     'audio',
-    'more',
+    'sources',
+    'quality',
+    'speed',
+    'cast',
+    'fit',
     'episodes',
+    'rotate',
     'pip',
+    'more',
   ];
 
   static const List<String> allStudioDockIds = [
@@ -324,13 +330,16 @@ class PlaybackPrefs {
     'sources',
     'quality',
     'speed',
+    'cast',
+    'fit',
     'episodes',
     'rotate',
     'pip',
+    'info',
     'more',
   ];
 
-  /// Ordered action IDs shown on Akatsuki Studio's side dock.
+  /// Ordered action IDs shown on Akatsuki's side dock.
   List<String> get studioSideDock {
     final raw = (_box.get('studioSideDock') as List?)?.cast<String>();
     if (raw == null || raw.isEmpty) return defaultStudioSideDock;

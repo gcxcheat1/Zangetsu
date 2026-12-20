@@ -34,9 +34,12 @@ class _PlayerControlsScreenState extends State<PlayerControlsScreen> {
     'sources': ('Sources', Icons.layers_outlined),
     'quality': ('Quality', Icons.hd_outlined),
     'speed': ('Speed', Icons.speed_rounded),
+    'cast': ('Cast', Icons.cast_rounded),
+    'fit': ('Display / Zoom', Icons.aspect_ratio_rounded),
     'episodes': ('Episodes', Icons.playlist_play_rounded),
     'rotate': ('Rotate / Fit', Icons.stay_current_portrait_rounded),
     'pip': ('PiP', Icons.picture_in_picture_alt_rounded),
+    'info': ('Playback Info', Icons.info_outline_rounded),
     'more': ('More (Picture & Enhance)', Icons.tune_rounded),
   };
 

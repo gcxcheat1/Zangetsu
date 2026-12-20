@@ -754,8 +754,9 @@ class PhonePlayerActivity : Activity() {
             episodeText.textSize = 10.5f
             quickActions.visibility = View.GONE
             findViewById<View>(R.id.btn_more).visibility = View.GONE
+            controls.findViewById<View>(R.id.fullscreen_top_actions)?.visibility = View.GONE
             val dockIds = intent.getStringArrayExtra(PhonePlayerIntent.EXTRA_STUDIO_DOCK)?.toList()
-                ?: listOf("subtitles", "audio", "more", "episodes", "pip")
+                ?: emptyList()
             akatsukiDock = AkatsukiDockOverlay(
                 context = this,
                 container = controls,
@@ -763,6 +764,7 @@ class PhonePlayerActivity : Activity() {
                 initialRight = intent.getBooleanExtra(PhonePlayerIntent.EXTRA_STUDIO_SIDE_RIGHT, true),
                 initialYFraction = intent.getFloatExtra(PhonePlayerIntent.EXTRA_STUDIO_DOCK_Y, 0f),
                 isMovie = isMovie,
+                castSupported = castSupported,
                 onInteract = { bumpControls() },
                 onAction = { action ->
                     when (action) {
@@ -770,8 +772,11 @@ class PhonePlayerActivity : Activity() {
                         "sources" -> showSourceMenu()
                         "quality" -> showQualityMenu()
                         "speed" -> showSpeedMenu()
+                        "cast" -> pickCast()
+                        "fit" -> showDisplayMenu()
                         "episodes" -> if (!isMovie) showEpisodeMenu()
                         "rotate" -> toggleRotation()
+                        "info" -> showInfo()
                         "more" -> showMoreMenu()
                         "lock" -> setControlsLocked(true)
                         "pip" -> {
@@ -1214,6 +1219,12 @@ class PhonePlayerActivity : Activity() {
 
     private fun applyFullscreenControls() {
         if (isPortraitCard()) return
+        if (akatsukiDesign) {
+            controls.findViewById<View>(R.id.fullscreen_top_actions)?.visibility = View.GONE
+            controls.findViewById<View>(R.id.btn_more)?.visibility = View.GONE
+            quickActions.visibility = View.GONE
+            return
+        }
         val topBar = controls.findViewById<LinearLayout>(R.id.top_bar)
         var top = topBar.findViewById<LinearLayout>(R.id.fullscreen_top_actions)
         if (top == null) {
