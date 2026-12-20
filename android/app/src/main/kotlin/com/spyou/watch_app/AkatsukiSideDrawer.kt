@@ -244,11 +244,11 @@ class AkatsukiSideDrawer(
     private fun rebuildRail(active: Tab) {
         rail.removeAllViews()
         val tabs = listOf(
-            Tab.SOURCES to R.drawable.phone_player_sources,
-            Tab.QUALITY to R.drawable.phone_player_quality,
-            Tab.AUDIO to R.drawable.phone_player_tracks,
+            Tab.SOURCES to R.drawable.phone_player_layers,
+            Tab.QUALITY to R.drawable.phone_player_hd,
+            Tab.AUDIO to R.drawable.phone_player_audio,
             Tab.SUBTITLES to R.drawable.phone_player_captions,
-            Tab.SPEED to R.drawable.phone_player_speed,
+            Tab.SPEED to R.drawable.phone_player_speed_gauge,
             Tab.MORE to R.drawable.phone_player_tune,
         )
         for ((t, iconRes) in tabs) {
@@ -264,7 +264,7 @@ class AkatsukiSideDrawer(
                     setImageResource(iconRes)
                     setColorFilter(if (selected) Color.WHITE else 0xB3FFFFFF.toInt())
                 }
-                addView(iv, FrameLayout.LayoutParams(dp(20), dp(20), Gravity.CENTER))
+                addView(iv, FrameLayout.LayoutParams(dp(22), dp(22), Gravity.CENTER))
                 setOnClickListener {
                     callbacks.onInteract()
                     currentTab = t

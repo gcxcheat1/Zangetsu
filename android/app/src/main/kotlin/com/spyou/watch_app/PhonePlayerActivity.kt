@@ -1714,6 +1714,7 @@ class PhonePlayerActivity : Activity() {
             applyGuideMargins()
             syncGuidePlacement(animate = false)
         }
+        akatsukiDock?.refreshBounds()
     }
 
     /** Late enrichment from Dart; session-checked in [PhonePlayerBridge]. */

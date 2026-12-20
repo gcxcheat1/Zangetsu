@@ -81,8 +81,8 @@ class AkatsukiDockOverlay(
     private val arrowBtn = FrameLayout(context).apply {
         isClickable = true
         isFocusable = true
-        background = makeRippleSurface(dp(13).toFloat(), 0xCC111116.toInt(), 0x2EFFFFFF)
-        addView(arrowIcon, FrameLayout.LayoutParams(dp(18), dp(18), Gravity.CENTER))
+        background = makeRippleSurface(dp(14).toFloat(), 0xCC111116.toInt(), 0x2EFFFFFF)
+        addView(arrowIcon, FrameLayout.LayoutParams(dp(20), dp(20), Gravity.CENTER))
         setOnClickListener {
             onInteract()
             collapsed = !collapsed
@@ -91,6 +91,7 @@ class AkatsukiDockOverlay(
     }
 
     private var pillScroll: ScrollView? = null
+    private var pillListRef: LinearLayout? = null
 
     init {
         buildDockColumn()
@@ -116,6 +117,10 @@ class AkatsukiDockOverlay(
     fun setDrawerOpen(open: Boolean) {
         drawerOpen = open
         rootRow.visibility = if (open || dockColumn.childCount == 0) View.GONE else View.VISIBLE
+    }
+
+    fun refreshBounds() {
+        rootRow.post { applyPosition() }
     }
 
     private fun makeRippleSurface(
@@ -163,7 +168,7 @@ class AkatsukiDockOverlay(
                 }
                 addView(
                     icon,
-                    FrameLayout.LayoutParams(dp(18), dp(18), Gravity.CENTER),
+                    FrameLayout.LayoutParams(dp(21), dp(21), Gravity.CENTER),
                 )
                 setOnClickListener {
                     onInteract()
@@ -173,17 +178,17 @@ class AkatsukiDockOverlay(
             attachDrag(lockBtn)
             dockColumn.addView(
                 lockBtn,
-                LinearLayout.LayoutParams(dp(38), dp(38)).apply {
+                LinearLayout.LayoutParams(dp(42), dp(42)).apply {
                     bottomMargin = dp(6)
                 },
             )
         }
 
         val pill = FrameLayout(context).apply {
-            setPadding(0, dp(6), 0, dp(6))
+            setPadding(0, dp(8), 0, dp(8))
             background = GradientDrawable().apply {
                 setColor(0xD9111116.toInt())
-                cornerRadius = dp(24).toFloat()
+                cornerRadius = dp(26).toFloat()
                 setStroke(dp(1), 0x2EFFFFFF)
             }
         }
@@ -199,6 +204,7 @@ class AkatsukiDockOverlay(
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
         }
+        pillListRef = pillList
 
         for (id in dockIds) {
             if (id == "lock") continue
@@ -208,7 +214,7 @@ class AkatsukiDockOverlay(
             attachDrag(itemView)
             pillList.addView(
                 itemView,
-                LinearLayout.LayoutParams(dp(42), dp(34)),
+                LinearLayout.LayoutParams(dp(48), dp(38)),
             )
         }
 
@@ -229,7 +235,7 @@ class AkatsukiDockOverlay(
             )
             dockColumn.addView(
                 pill,
-                LinearLayout.LayoutParams(dp(46), ViewGroup.LayoutParams.WRAP_CONTENT),
+                LinearLayout.LayoutParams(dp(52), ViewGroup.LayoutParams.WRAP_CONTENT),
             )
         }
 
@@ -240,10 +246,10 @@ class AkatsukiDockOverlay(
         val resId = when (id) {
             "subtitles" -> R.drawable.phone_player_captions
             "pip" -> R.drawable.phone_player_pip
-            "audio" -> R.drawable.phone_player_tracks
-            "sources" -> R.drawable.phone_player_sources
-            "quality" -> R.drawable.phone_player_quality
-            "speed" -> R.drawable.phone_player_speed
+            "audio" -> R.drawable.phone_player_audio
+            "sources" -> R.drawable.phone_player_layers
+            "quality" -> R.drawable.phone_player_hd
+            "speed" -> R.drawable.phone_player_speed_gauge
             "cast" -> R.drawable.phone_player_cast
             "fit" -> R.drawable.phone_player_display
             "episodes" -> R.drawable.phone_player_episodes
@@ -263,7 +269,7 @@ class AkatsukiDockOverlay(
             setImageResource(resId)
             setColorFilter(Color.WHITE)
         }
-        addView(iv, FrameLayout.LayoutParams(dp(19), dp(19), Gravity.CENTER))
+        addView(iv, FrameLayout.LayoutParams(dp(22), dp(22), Gravity.CENTER))
         setOnClickListener {
             onInteract()
             onAction(actionId)
@@ -274,7 +280,7 @@ class AkatsukiDockOverlay(
         if (orderedRight == dockRight && rootRow.childCount == 2) return
         orderedRight = dockRight
         rootRow.removeAllViews()
-        val arrowLp = LinearLayout.LayoutParams(dp(24), dp(44))
+        val arrowLp = LinearLayout.LayoutParams(dp(26), dp(46))
         val dockLp = LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.WRAP_CONTENT,
             ViewGroup.LayoutParams.WRAP_CONTENT,
@@ -305,12 +311,20 @@ class AkatsukiDockOverlay(
         val ch = container.height
         if (cw <= 0 || ch <= 0) return
 
-        // Cap pill scroll height on compact screens so it never clips off-screen.
+        // Cap pill scroll height on compact screens, and restore WRAP_CONTENT when returning to landscape.
         pillScroll?.let { scroll ->
-            val maxPillH = (ch * 0.58f).toInt().coerceAtLeast(dp(120))
+            val maxPillH = (ch * 0.64f).toInt().coerceAtLeast(dp(120))
+            val contentH = pillListRef?.let { list ->
+                list.measure(
+                    View.MeasureSpec.makeMeasureSpec(dp(52), View.MeasureSpec.AT_MOST),
+                    View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED),
+                )
+                list.measuredHeight
+            } ?: 0
+            val targetH = if (contentH > maxPillH) maxPillH else ViewGroup.LayoutParams.WRAP_CONTENT
             val lp = scroll.layoutParams
-            if (lp != null && scroll.measuredHeight > maxPillH && lp.height != maxPillH) {
-                lp.height = maxPillH
+            if (lp != null && lp.height != targetH) {
+                lp.height = targetH
                 scroll.layoutParams = lp
             }
         }
