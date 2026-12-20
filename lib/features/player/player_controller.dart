@@ -852,26 +852,18 @@ class PlayerCubit extends Cubit<PlayerState> {
     if (p is NativePlayer) {
       try {
         await p.setProperty('force-seekable', 'yes');
+        await p.setProperty('tls-verify', 'no');
+        await p.setProperty('network-timeout', '12');
+        await p.setProperty('demuxer-thread', 'yes');
         await p.setProperty(
           'stream-lavf-o',
           'reconnect=1,reconnect_streamed=1,'
               'reconnect_on_network_error=1,reconnect_delay_max=5',
         );
-        // HLS workarounds for anti-leech CDNs (AnimeSalt/AnimixStream, …):
-        //  • extension_picky=0 + allowed_extensions=ALL — segments are disguised
-        //    with non-media extensions (.js/.css/.woff); FFmpeg 7 otherwise
-        //    rejects them by URL extension (segment bytes are still validated).
-        //  • http_persistent=0 — these CDNs break FFmpeg's HLS keepalive
-        //    ("keepalive request failed … Invalid argument"), which corrupts the
-        //    sub-playlist/segment fetches ("parse_playlist error Invalid data").
-        //    Forcing a fresh connection per request fixes playback.
-        //  • analyzeduration=2000000 (2s) — cap FFmpeg's pre-play stream probe
-        //    so the first frame appears sooner. 2s is ample to detect audio+
-        //    video on normal streams; raise it if a source ever loses a track.
         await p.setProperty(
           'demuxer-lavf-o',
-          'extension_picky=0,allowed_extensions=ALL,http_persistent=0,'
-              'analyzeduration=1500000',
+          'extension_picky=0,allowed_extensions=ALL,http_persistent=1,'
+              'analyzeduration=1200000',
         );
         // ── Anti-buffering: prefetch a LARGE read-ahead. ──────────────────
         // mpv's default read-ahead is ~1s, so any CDN/network dip — made worse
@@ -921,7 +913,7 @@ class PlayerCubit extends Cubit<PlayerState> {
         // is rebuffered before resuming, so they restart in lock-step instead of
         // audio-ahead (mirrors ExoPlayer's buffer-for-playback-after-rebuffer).
         await p.setProperty('cache-pause', 'yes');
-        await p.setProperty('cache-pause-wait', '2.5');
+        await p.setProperty('cache-pause-wait', '0.8');
         // ── In-app volume + boost. The gain uses mpv's NATIVE `volume` property
         // (softvol) with volume-max raised to 200 — a real up-to-2× software
         // gain, exactly like Aniyomi. NOT an af filter: media_kit's Android
@@ -3053,27 +3045,18 @@ class PlayerCubit extends Cubit<PlayerState> {
       setupSteps.add(
         () => plat.setProperty(
           'demuxer-lavf-o',
-          (isHls
-                  ? 'extension_picky=0,allowed_extensions=ALL,http_persistent=0,'
-                        'analyzeduration=2000000'
-                  : 'extension_picky=0,allowed_extensions=ALL,'
-                        'analyzeduration=2000000') +
+          'extension_picky=0,allowed_extensions=ALL,http_persistent=1,'
+                  'analyzeduration=1200000' +
               (trimmedLocal ? whitelist : ''),
         ),
       );
-      // Progressive MP4 file hosts often drop the connection right after a
-      // range-request seek (resume / scrub), which stalls playback at the seek
-      // point. Let libavformat reconnect and continue — what ExoPlayer (and so
-      // CloudStream) does natively. HLS reconnects per-segment already.
-      if (!isHls) {
-        setupSteps.add(
-          () => plat.setProperty(
-            'stream-lavf-o',
-            'reconnect=1,reconnect_streamed=1,reconnect_on_network_error=1,'
-                'reconnect_delay_max=30',
-          ),
-        );
-      }
+      setupSteps.add(
+        () => plat.setProperty(
+          'stream-lavf-o',
+          'reconnect=1,reconnect_streamed=1,reconnect_on_network_error=1,'
+              'reconnect_delay_max=15',
+        ),
+      );
       // Set mpv's `start` BEFORE loadfile so it opens AT the resume position (a
       // range request to that offset), the way CloudStream sets the start
       // position at prepare time. media_kit's own Media.start is applied late —
@@ -3116,7 +3099,17 @@ class PlayerCubit extends Cubit<PlayerState> {
         _softwareDecodeRetryError = null;
         if (invalidatesSoftwareRetry) _recovering = false;
       }
-      await player.open(Media(playUrl, httpHeaders: s.headers));
+      final rawHeaders = s.headers ?? const <String, String>{};
+      final hasUa = rawHeaders.keys.any((k) => k.toLowerCase() == 'user-agent');
+      final effectiveHeaders = hasUa
+          ? rawHeaders
+          : {
+              ...rawHeaders,
+              'User-Agent':
+                  'Mozilla/5.0 (Linux; Android 13; Mobile) AppleWebKit/537.36 '
+                  '(KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36',
+            };
+      await player.open(Media(playUrl, httpHeaders: effectiveHeaders));
       if (g == _gen && !isClosed) {
         _simklOpening = false;
         _syncSimkl();
