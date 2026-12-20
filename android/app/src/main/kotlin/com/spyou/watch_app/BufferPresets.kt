@@ -36,18 +36,19 @@ object BufferPresets {
             val max = maxBufferMs
             val min = minBufferMs.coerceIn(1, max)
             // The custom-buffer sliders send their own start / after-stall
-            // values; 0 uses snappy startup defaults (500ms / 1000ms).
-            val forPlayback = (if (startBufferMs > 0) startBufferMs else 500)
+            // values; 0 uses balanced defaults (2.5s / 5s) so playback builds
+            // a real cushion instead of stalling every 4–5 seconds.
+            val forPlayback = (if (startBufferMs > 0) startBufferMs else 2500)
                 .coerceAtMost(min)
-            val afterRebuffer = (if (rebufferMs > 0) rebufferMs else 1000)
+            val afterRebuffer = (if (rebufferMs > 0) rebufferMs else 5000)
                 .coerceAtMost(min)
             b.setBufferDurationsMs(min, max, forPlayback, afterRebuffer)
         } else {
             b.setBufferDurationsMs(
                 DefaultLoadControl.DEFAULT_MIN_BUFFER_MS,
                 DefaultLoadControl.DEFAULT_MAX_BUFFER_MS,
-                if (startBufferMs > 0) startBufferMs else 500,
-                if (rebufferMs > 0) rebufferMs else 1000,
+                if (startBufferMs > 0) startBufferMs else 2500,
+                if (rebufferMs > 0) rebufferMs else 5000,
             )
         }
         // Native phone buffers share the Java heap with the rest of the app.

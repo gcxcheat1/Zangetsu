@@ -29,7 +29,7 @@ class HlsDownloader {
   /// Tries per segment. Three, not more: a segment that fails three times with
   /// a growing gap between attempts is not a blip, and a thousand-segment
   /// download shouldn't spend minutes discovering the host is down.
-  static const int _segmentAttempts = 3;
+  static const int _segmentAttempts = 4;
 
   /// Multiplied by the attempt number, so the waits are 400ms then 800ms — a
   /// dropped connection wants a moment, and a rate limiter wants a bit more.
@@ -406,7 +406,9 @@ class HlsDownloader {
             validateStatus: (s) => s != null && s < 500,
           ),
         );
-        if (r.statusCode == 200 && r.data != null) {
+        if ((r.statusCode == 200 || r.statusCode == 206) &&
+            r.data != null &&
+            r.data!.isNotEmpty) {
           return Uint8List.fromList(r.data!);
         }
         // Retry on 429 (rate limit) and 408 (request timeout); fail fast on other 4xx.

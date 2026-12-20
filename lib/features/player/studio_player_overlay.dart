@@ -218,18 +218,36 @@ class _StudioControlsOverlayState extends State<_StudioControlsOverlay> {
                               overflow: TextOverflow.ellipsis,
                               style: AppText.body.copyWith(
                                 color: Colors.white,
-                                fontSize: 14,
-                                fontWeight: FontWeight.w600,
+                                fontSize: 13.5,
+                                fontWeight: FontWeight.w700,
+                                letterSpacing: -0.2,
+                                shadows: const [
+                                  Shadow(
+                                    color: Color(0x99000000),
+                                    blurRadius: 6,
+                                  ),
+                                ],
                               ),
                             ),
                             if (subtitle.isNotEmpty)
-                              Text(
-                                subtitle,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: AppText.caption.copyWith(
-                                  color: Colors.white70,
-                                  fontSize: 11,
+                              Padding(
+                                padding: const EdgeInsets.only(top: 1),
+                                child: Text(
+                                  subtitle,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: AppText.caption.copyWith(
+                                    color: Colors.white70,
+                                    fontSize: 10.5,
+                                    fontWeight: FontWeight.w500,
+                                    letterSpacing: 0.15,
+                                    shadows: const [
+                                      Shadow(
+                                        color: Color(0x88000000),
+                                        blurRadius: 4,
+                                      ),
+                                    ],
+                                  ),
                                 ),
                               ),
                           ],
@@ -785,7 +803,17 @@ class _StudioSideDrawer extends StatelessWidget {
   Widget build(BuildContext context) {
     final rail = Container(
       width: 56,
-      color: const Color(0xB30E0E12),
+      decoration: BoxDecoration(
+        color: const Color(0xCC0D0D12),
+        border: Border(
+          right: dockRight
+              ? const BorderSide(color: Colors.white10)
+              : BorderSide.none,
+          left: !dockRight
+              ? const BorderSide(color: Colors.white10)
+              : BorderSide.none,
+        ),
+      ),
       child: SafeArea(
         left: !dockRight,
         right: false,
@@ -808,7 +836,7 @@ class _StudioSideDrawer extends StatelessWidget {
         left: false,
         right: dockRight,
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
+          padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -817,13 +845,17 @@ class _StudioSideDrawer extends StatelessWidget {
                   Expanded(
                     child: Text(
                       _titleFor(tab),
-                      style: AppText.headline.copyWith(
+                      style: AppText.body.copyWith(
                         color: Colors.white,
+                        fontSize: 15,
                         fontWeight: FontWeight.w700,
+                        letterSpacing: -0.2,
                       ),
                     ),
                   ),
                   IconButton(
+                    iconSize: 20,
+                    visualDensity: VisualDensity.compact,
                     icon: const Icon(
                       Icons.close_rounded,
                       color: Colors.white70,
@@ -832,7 +864,7 @@ class _StudioSideDrawer extends StatelessWidget {
                   ),
                 ],
               ),
-              const SizedBox(height: 8),
+              const Divider(color: Colors.white10, height: 12),
               Expanded(child: _buildBody(context)),
             ],
           ),
@@ -841,7 +873,7 @@ class _StudioSideDrawer extends StatelessWidget {
     );
 
     return Material(
-      color: const Color(0xEB14141A),
+      color: const Color(0xF0121218),
       child: Row(
         children: dockRight ? [rail, body] : [body, rail],
       ),
@@ -851,16 +883,25 @@ class _StudioSideDrawer extends StatelessWidget {
   Widget _railBtn(IconData icon, _StudioTab t) {
     final selected = tab == t;
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 6),
+      padding: const EdgeInsets.symmetric(vertical: 5),
       child: InkWell(
         customBorder: const CircleBorder(),
         onTap: () => onSelectTab(t),
-        child: Container(
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 160),
           width: 40,
           height: 40,
           decoration: BoxDecoration(
             shape: BoxShape.circle,
             color: selected ? AppColors.accent : Colors.transparent,
+            boxShadow: selected
+                ? [
+                    BoxShadow(
+                      color: AppColors.accent.withValues(alpha: 0.35),
+                      blurRadius: 10,
+                    ),
+                  ]
+                : null,
           ),
           child: Icon(
             icon,

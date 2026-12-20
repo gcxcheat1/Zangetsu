@@ -88,6 +88,7 @@ object TsRemuxer {
             // source that resets PTS mid-stream) jumps backwards by seconds; there
             // we re-base so the track continues just past what we've emitted.
             val discontinuityUs = 1_000_000L // 1s — far above any B-frame dip
+            val forwardJumpUs = 5_000_000L // 5s — rebase large forward PTS gaps
             val seamGapUs = 33_000L
             val hasSegMax = BooleanArray(trackCount)
             val segMaxRaw = LongArray(trackCount) // max raw PTS since last (re)base
@@ -117,8 +118,12 @@ object TsRemuxer {
                     // Unknown timestamp — keep the timeline moving forward.
                     pts = maxOut[sampleTrack] + seamGapUs
                 } else {
-                    if (hasSegMax[sampleTrack] && raw < segMaxRaw[sampleTrack] - discontinuityUs) {
-                        // Real backwards jump: re-base past the last emitted PTS.
+                    if (hasSegMax[sampleTrack] &&
+                        (raw < segMaxRaw[sampleTrack] - discontinuityUs ||
+                            raw > segMaxRaw[sampleTrack] + forwardJumpUs)
+                    ) {
+                        // Real backwards or large forward jump: re-base past last emitted PTS
+                        // so concatenated segments never create multi-minute skipped gaps.
                         offset[sampleTrack] = maxOut[sampleTrack] + seamGapUs - raw
                         segMaxRaw[sampleTrack] = raw
                         seams++
