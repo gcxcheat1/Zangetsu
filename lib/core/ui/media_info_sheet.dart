@@ -445,15 +445,30 @@ class _MediaInfoSheetState extends State<_MediaInfoSheet> {
     }
   }
 
-  Widget _miniBadge(String text) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-    decoration: BoxDecoration(
-      color: AppColors.accentSoft,
-      borderRadius: BorderRadius.circular(4),
-      border: Border.all(color: AppColors.accent.withValues(alpha: 0.5)),
-    ),
-    child: Text(text, style: AppText.overline.copyWith(color: AppColors.accent, fontSize: 10, letterSpacing: 0.6)),
-  );
+  Widget _miniBadge(String text) {
+    final upper = text.trim().toUpperCase();
+    final Color color = switch (upper) {
+      'SUB' => const Color(0xFF38BDF8),
+      'DUB' => const Color(0xFFFBBF24),
+      _ => AppColors.accent,
+    };
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.16),
+        borderRadius: BorderRadius.circular(4),
+        border: Border.all(color: color.withValues(alpha: 0.55)),
+      ),
+      child: Text(
+        text,
+        style: AppText.overline.copyWith(
+          color: color,
+          fontSize: 10,
+          letterSpacing: 0.6,
+        ),
+      ),
+    );
+  }
 
   Widget _genrePill(String text) => Container(
     padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),

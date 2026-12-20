@@ -23,6 +23,7 @@ class ContinueCard extends StatefulWidget {
     required this.progress,
     this.subtitle,
     this.badge,
+    this.badgeColor,
     this.onTap,
     this.onLongPress,
     this.cellWidth = 140,
@@ -42,6 +43,7 @@ class ContinueCard extends StatefulWidget {
 
   final String? subtitle;
   final String? badge;
+  final Color? badgeColor;
   final VoidCallback? onTap;
   final VoidCallback? onLongPress;
   final double cellWidth;
@@ -173,7 +175,7 @@ class _ContinueCardState extends State<ContinueCard> {
                         decoration: BoxDecoration(
                           color: Color.alphaBlend(
                             Colors.white.withValues(alpha: 0.72),
-                            AppColors.accent,
+                            widget.badgeColor ?? AppColors.accent,
                           ),
                           borderRadius: BorderRadius.circular(999),
                         ),
@@ -233,7 +235,7 @@ class _ContinueCardState extends State<ContinueCard> {
                             style: AppText.caption.copyWith(
                               color: Color.alphaBlend(
                                 Colors.white.withValues(alpha: 0.52),
-                                AppColors.accent,
+                                widget.badgeColor ?? AppColors.accent,
                               ),
                               fontSize: 11.5,
                               fontWeight: FontWeight.w600,

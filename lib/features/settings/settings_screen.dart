@@ -1491,10 +1491,44 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 padding: EdgeInsets.fromLTRB(
                   _isTv ? 56 : 20,
                   _isTv ? 24 : 12,
-                  _isTv ? 48 : 20,
+                  _isTv ? 48 : 16,
                   _isTv ? 16 : 14,
                 ),
-                child: _settingsWordmark(size: _isTv ? 34 : 30),
+                child: Row(
+                  children: [
+                    Expanded(child: _settingsWordmark(size: _isTv ? 34 : 30)),
+                    if (!_isTv)
+                      ValueListenableBuilder<bool>(
+                        valueListenable: IncognitoMode.notifier,
+                        builder: (context, incognitoOn, _) => Material(
+                          color: incognitoOn
+                              ? AppColors.accent.withValues(alpha: 0.18)
+                              : AppColors.settingsCard,
+                          shape: CircleBorder(
+                            side: BorderSide(
+                              color: incognitoOn
+                                  ? AppColors.accent.withValues(alpha: 0.6)
+                                  : AppColors.hairline,
+                            ),
+                          ),
+                          child: InkWell(
+                            customBorder: const CircleBorder(),
+                            onTap: () => IncognitoMode.set(!incognitoOn),
+                            child: Padding(
+                              padding: const EdgeInsets.all(10),
+                              child: Icon(
+                                Icons.visibility_off_outlined,
+                                size: 22,
+                                color: incognitoOn
+                                    ? AppColors.accent
+                                    : AppColors.textPrimary,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
               ),
             );
           }

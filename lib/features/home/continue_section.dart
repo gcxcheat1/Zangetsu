@@ -251,6 +251,7 @@ class ContinueWatchingRow extends StatelessWidget {
                 progress: e.progress,
                 cellWidth: 190,
                 badge: badge,
+                badgeColor: _sourceBadgeColor(e.sourceId),
                 subtitle: e.episodeNumber != null
                     ? 'Episode ${e.episodeNumber!.toInt()}'
                     : null,
@@ -343,4 +344,23 @@ class ContinueReadingRow extends StatelessWidget {
       ),
     );
   }
+}
+
+const List<Color> _kSourceBadgePalette = [
+  Color(0xFF38BDF8), // sky
+  Color(0xFFF59E0B), // amber
+  Color(0xFF34D399), // emerald
+  Color(0xFFA78BFA), // violet
+  Color(0xFFFB7185), // rose
+  Color(0xFF2DD4BF), // teal
+  Color(0xFFF472B6), // pink
+  Color(0xFFA3E635), // lime
+];
+
+Color _sourceBadgeColor(String sourceId) {
+  var hash = 0;
+  for (var i = 0; i < sourceId.length; i++) {
+    hash = (hash * 31 + sourceId.codeUnitAt(i)) & 0x7fffffff;
+  }
+  return _kSourceBadgePalette[hash % _kSourceBadgePalette.length];
 }

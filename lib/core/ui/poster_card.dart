@@ -934,10 +934,17 @@ class _PosterTag extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final upper = text.trim().toUpperCase();
+    final (Color bg, Color fg) = switch (upper) {
+      'SUB' => (const Color(0xCC0C2D48), const Color(0xFF38BDF8)),
+      'DUB' => (const Color(0xCC432807), const Color(0xFFFBBF24)),
+      'SUB DUB' => (const Color(0xCC063729), const Color(0xFF34D399)),
+      _ => (Colors.black.withValues(alpha: 0.6), Colors.white),
+    };
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
       decoration: BoxDecoration(
-        color: Colors.black.withValues(alpha: 0.6),
+        color: bg,
         borderRadius: BorderRadius.circular(4),
       ),
       child: ConstrainedBox(
@@ -953,7 +960,7 @@ class _PosterTag extends StatelessWidget {
             height: 1.1,
             fontWeight: FontWeight.w700,
             letterSpacing: 0.5,
-            color: Colors.white,
+            color: fg,
           ),
         ),
       ),
