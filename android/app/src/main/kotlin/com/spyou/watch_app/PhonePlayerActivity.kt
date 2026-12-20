@@ -5154,7 +5154,7 @@ class PhonePlayerActivity : Activity() {
                 val f = g.getTrackFormat(idx)
                 out += AkatsukiSideDrawer.OptionChoice(
                     title = trackLabel(f, "Audio ${i + 1}"),
-                    subtitle = audioDetail(f).ifBlank { "Audio" },
+                    subtitle = audioDetail(f)?.takeIf { it.isNotBlank() } ?: "Audio",
                     selected = audioOverride == i,
                     onSelect = { selectAudioTrack(TrackSelectionOverride(g.mediaTrackGroup, idx)) },
                 )
