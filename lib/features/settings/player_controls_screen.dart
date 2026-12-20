@@ -133,7 +133,7 @@ class _PlayerControlsScreenState extends State<PlayerControlsScreen> {
             child: SegmentedButton<int>(
               segments: const [
                 ButtonSegment(value: 0, label: Text('Classic / MPV')),
-                ButtonSegment(value: 1, label: Text('Akatsuki Studio')),
+                ButtonSegment(value: 1, label: Text('Akatsuki')),
               ],
               selected: {_tab},
               onSelectionChanged: (s) => setState(() => _tab = s.first),

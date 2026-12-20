@@ -1006,7 +1006,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ? l10n.androidPlayer
             : sl<PlaybackPrefs>().externalPlayerPackage ==
                   PlaybackPrefs.studioPlayerId
-            ? 'Akatsuki Studio'
+            ? 'Akatsuki'
             : sl<PlaybackPrefs>().externalPlayerPackage.isEmpty
             ? l10n.mpvPlayer
             : (sl<PlaybackPrefs>().externalPlayerLabel.isNotEmpty

@@ -144,6 +144,8 @@ class PhonePlayerActivity : Activity() {
     }
 
     private lateinit var controls: android.widget.FrameLayout
+    private var akatsukiDesign = false
+    private var akatsukiDock: AkatsukiDockOverlay? = null
     private lateinit var quickActions: ViewGroup
     private lateinit var btnPlay: android.widget.ImageView
     private lateinit var seek: android.widget.SeekBar
@@ -745,6 +747,46 @@ class PhonePlayerActivity : Activity() {
         castSupported = runCatching { cast.init() }.getOrDefault(false)
         if (!isPortraitCard()) applyFullscreenControls()
         updateEpisodeNavigation()
+
+        akatsukiDesign = intent.getBooleanExtra(PhonePlayerIntent.EXTRA_AKATSUKI_DESIGN, false)
+        if (akatsukiDesign) {
+            titleText.textSize = 13.5f
+            episodeText.textSize = 10.5f
+            quickActions.visibility = View.GONE
+            findViewById<View>(R.id.btn_more).visibility = View.GONE
+            val dockIds = intent.getStringArrayExtra(PhonePlayerIntent.EXTRA_STUDIO_DOCK)?.toList()
+                ?: listOf("subtitles", "audio", "more", "episodes", "pip")
+            akatsukiDock = AkatsukiDockOverlay(
+                context = this,
+                container = controls,
+                dockIds = dockIds,
+                initialRight = intent.getBooleanExtra(PhonePlayerIntent.EXTRA_STUDIO_SIDE_RIGHT, true),
+                initialYFraction = intent.getFloatExtra(PhonePlayerIntent.EXTRA_STUDIO_DOCK_Y, 0f),
+                isMovie = isMovie,
+                onInteract = { bumpControls() },
+                onAction = { action ->
+                    when (action) {
+                        "subtitles", "audio" -> showTracksMenu()
+                        "sources" -> showSourceMenu()
+                        "quality" -> showQualityMenu()
+                        "speed" -> showSpeedMenu()
+                        "episodes" -> if (!isMovie) showEpisodeMenu()
+                        "rotate" -> toggleRotation()
+                        "more" -> showMoreMenu()
+                        "lock" -> setControlsLocked(true)
+                        "pip" -> {
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
+                                packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_PICTURE_IN_PICTURE)
+                            ) {
+                                runCatching {
+                                    enterPictureInPictureMode(android.app.PictureInPictureParams.Builder().build())
+                                }
+                            }
+                        }
+                    }
+                },
+            )
+        }
 
         seekPreview = PhoneSeekPreview(stage, seek)
         seek.setOnSeekBarChangeListener(object : android.widget.SeekBar.OnSeekBarChangeListener {
@@ -1370,7 +1412,7 @@ class PhonePlayerActivity : Activity() {
         quickActions = layoutInflater.inflate(quickActionsLayoutRes(), parent, false) as ViewGroup
         parent.addView(quickActions, index)
         bindQuickActions()
-        quickActions.visibility = if (isPortraitCard()) View.GONE else View.VISIBLE
+        quickActions.visibility = if (akatsukiDesign || isPortraitCard()) View.GONE else View.VISIBLE
     }
 
     private fun updateFullscreenTimeRow(mini: Boolean) {
@@ -1598,7 +1640,7 @@ class PhonePlayerActivity : Activity() {
             background = if (mini) null else getDrawable(R.drawable.phone_player_time_chip)
             setPadding(dp(if (mini) 0 else 8), dp(if (mini) 0 else 2), dp(if (mini) 0 else 8), dp(if (mini) 0 else 2))
         }
-        quickActions.visibility = if (mini) View.GONE else View.VISIBLE
+        quickActions.visibility = if (akatsukiDesign || mini) View.GONE else View.VISIBLE
         var expand = timeRow.findViewById<View>(R.id.watch_expand)
         if (expand == null && mini) {
             expand = android.widget.ImageButton(this).apply {

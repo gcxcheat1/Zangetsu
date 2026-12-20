@@ -555,7 +555,7 @@ class _PlaybackSettingsScreenState extends State<PlaybackSettingsScreen> {
     // Android first (the default), mpv second, then external apps.
     final options = <(String, String)>[
       (PlaybackPrefs.androidPlayerId, androidPlayerLabel),
-      (PlaybackPrefs.studioPlayerId, 'Akatsuki Studio (All Formats)'),
+      (PlaybackPrefs.studioPlayerId, 'Akatsuki'),
       ('', context.l10n.mpvPlayer),
       for (final p in players)
         (
@@ -581,7 +581,7 @@ class _PlaybackSettingsScreenState extends State<PlaybackSettingsScreen> {
     final label = picked == PlaybackPrefs.androidPlayerId
         ? androidPlayerLabel
         : picked == PlaybackPrefs.studioPlayerId
-        ? 'Akatsuki Studio'
+        ? 'Akatsuki'
         : match.isEmpty
         ? ''
         : match.first.label;
@@ -778,7 +778,7 @@ class _PlaybackSettingsScreenState extends State<PlaybackSettingsScreen> {
                       ? context.l10n.androidPlayer
                       : _prefs.externalPlayerPackage ==
                             PlaybackPrefs.studioPlayerId
-                      ? 'Akatsuki Studio'
+                      ? 'Akatsuki'
                       : _prefs.externalPlayerPackage.isEmpty
                       ? context.l10n.mpvPlayer
                       : (_prefs.externalPlayerLabel.isNotEmpty

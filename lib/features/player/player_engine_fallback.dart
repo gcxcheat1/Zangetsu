@@ -23,10 +23,9 @@ PhonePlayerRoute resolvePhonePlayerRoute({
   required String chosenPlayer,
   VideoSource? initialSource,
 }) {
-  if (chosenPlayer == PlaybackPrefs.studioPlayerId) {
-    return PhonePlayerRoute.inApp;
-  }
-  if (isAndroid && chosenPlayer == PlaybackPrefs.androidPlayerId) {
+  if (isAndroid &&
+      (chosenPlayer == PlaybackPrefs.androidPlayerId ||
+          chosenPlayer == PlaybackPrefs.studioPlayerId)) {
     // A torrent seed can't be handed to ExoPlayer — open it in mpv (which
     // streams torrents) instead of failing in native first. Episode-list
     // flows (null seed) resolve later and yield via the engine fallback.

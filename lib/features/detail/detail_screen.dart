@@ -763,10 +763,7 @@ class _DetailViewState extends State<_DetailView>
         return;
       }
       final prefs = sl<PlaybackPrefs>();
-      if (prefs.externalPlayerPackage.isNotEmpty &&
-          prefs.externalPlayerPackage != PlaybackPrefs.studioPlayerId) {
-        return;
-      }
+      if (prefs.externalPlayerPackage.isNotEmpty) return;
       _playerWarmupPool = sl<MpvPlayerPool>();
       _playerWarmupPool!.warmUp(libass: prefs.styledSubtitles);
     });

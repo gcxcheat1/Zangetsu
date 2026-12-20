@@ -396,7 +396,7 @@ Future<void> initDependencies({bool Function()? isOffline}) async {
         'externalPlayerPackage',
         PlaybackPrefs.studioPlayerId,
       );
-      await playbackBox.put('externalPlayerLabel', 'Akatsuki Studio');
+      await playbackBox.put('externalPlayerLabel', 'Akatsuki');
     }
     await playbackBox.put(studioMigrationKey, true);
   }

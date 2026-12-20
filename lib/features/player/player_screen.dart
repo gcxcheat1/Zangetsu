@@ -385,7 +385,9 @@ class PlayerScreen extends StatefulWidget {
     if (engineFallback == null &&
         Platform.isAndroid &&
         !sl<AppMode>().isTv &&
-        (preferred.isEmpty || preferred == PlaybackPrefs.androidPlayerId)) {
+        (preferred.isEmpty ||
+            preferred == PlaybackPrefs.androidPlayerId ||
+            preferred == PlaybackPrefs.studioPlayerId)) {
       return _PlayerEngineHostState();
     }
     return _PlayerScreenState();
@@ -513,7 +515,9 @@ class _PlayerScreenState extends State<PlayerScreen> {
       Platform.isAndroid &&
       !sl<AppMode>().isTv &&
       sl<PlaybackPrefs>().autoPlayerFallback &&
-      (_chosenPlayer.isEmpty || _chosenPlayer == PlaybackPrefs.androidPlayerId);
+      (_chosenPlayer.isEmpty ||
+          _chosenPlayer == PlaybackPrefs.androidPlayerId ||
+          _chosenPlayer == PlaybackPrefs.studioPlayerId);
 
   late final PlayerCubit _c;
 
@@ -4244,7 +4248,10 @@ class _PlayerScreenState extends State<PlayerScreen> {
     // Cover art + spinner on BLACK — the native player's own loading look —
     // until its Activity covers this route. Detail passes episodes directly
     // and keeps the invisible handoff (no flash).
-    if (_chosenPlayer == PlaybackPrefs.androidPlayerId &&
+    final isNativeChosen =
+        _chosenPlayer == PlaybackPrefs.androidPlayerId ||
+        _chosenPlayer == PlaybackPrefs.studioPlayerId;
+    if (isNativeChosen &&
         widget.episodesResolver != null &&
         !_ready) {
       // Gone once the native player shows its first frame: from then on the
@@ -4259,7 +4266,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
               ),
       );
     }
-    if (_chosenPlayer == PlaybackPrefs.androidPlayerId &&
+    if (isNativeChosen &&
         ((route is EpisodePlayerRoute && route.nativeHandoff) ||
             widget.onEngineChange != null)) {
       return const SizedBox.shrink();

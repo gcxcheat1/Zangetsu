@@ -339,6 +339,20 @@ object PhonePlayerBridge {
                 call.argument<String>("defaultAspectRatio") ?: "fit",
             )
             i.putExtra(
+                PhonePlayerIntent.EXTRA_AKATSUKI_DESIGN,
+                call.argument<Boolean>("akatsukiDesign") ?: false,
+            )
+            call.argument<List<String>>("studioSideDock")
+                ?.let { i.putExtra(PhonePlayerIntent.EXTRA_STUDIO_DOCK, it.toTypedArray()) }
+            i.putExtra(
+                PhonePlayerIntent.EXTRA_STUDIO_SIDE_RIGHT,
+                call.argument<Boolean>("studioSideRight") ?: true,
+            )
+            i.putExtra(
+                PhonePlayerIntent.EXTRA_STUDIO_DOCK_Y,
+                (call.argument<Number>("studioDockY") ?: 0.0).toFloat(),
+            )
+            i.putExtra(
                 PhonePlayerIntent.EXTRA_SW_DECODE,
                 call.argument<Boolean>("softwareDecoding") ?: false,
             )
