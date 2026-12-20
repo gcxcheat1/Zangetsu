@@ -353,6 +353,14 @@ object PhonePlayerBridge {
                 (call.argument<Number>("studioDockY") ?: 0.0).toFloat(),
             )
             i.putExtra(
+                PhonePlayerIntent.EXTRA_BOTTOM_BAR_OFFSET_X,
+                (call.argument<Number>("bottomBarOffsetX") ?: 0).toInt(),
+            )
+            i.putExtra(
+                PhonePlayerIntent.EXTRA_BOTTOM_BAR_OFFSET_Y,
+                (call.argument<Number>("bottomBarOffsetY") ?: 0).toInt(),
+            )
+            i.putExtra(
                 PhonePlayerIntent.EXTRA_SW_DECODE,
                 call.argument<Boolean>("softwareDecoding") ?: false,
             )

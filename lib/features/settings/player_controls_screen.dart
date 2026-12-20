@@ -27,6 +27,8 @@ class _PlayerControlsScreenState extends State<PlayerControlsScreen> {
   late List<String> _left;
   late List<String> _right;
   late List<String> _studioDock;
+  late int _bottomOffsetX;
+  late int _bottomOffsetY;
 
   static const _studioLabels = <String, (String label, IconData icon)>{
     'lock': ('Lock controls', Icons.lock_outline_rounded),
@@ -56,6 +58,8 @@ class _PlayerControlsScreenState extends State<PlayerControlsScreen> {
     _left = [...cfg.left];
     _right = [...cfg.right];
     _studioDock = [..._prefs.studioSideDock];
+    _bottomOffsetX = _prefs.playerBottomBarOffsetX;
+    _bottomOffsetY = _prefs.playerBottomBarOffsetY;
   }
 
   PlayerControlsConfig get _cfg =>
@@ -95,10 +99,15 @@ class _PlayerControlsScreenState extends State<PlayerControlsScreen> {
   });
 
   Future<void> _reset() async {
+    await _prefs.resetPlayerBottomBarPosition();
     if (_tab == 1) {
       await _prefs.resetStudioSideDock();
       if (!mounted) return;
-      setState(() => _studioDock = [...PlaybackPrefs.defaultStudioSideDock]);
+      setState(() {
+        _studioDock = [...PlaybackPrefs.defaultStudioSideDock];
+        _bottomOffsetX = 0;
+        _bottomOffsetY = 0;
+      });
       return;
     }
     await _prefs.resetPlayerBar();
@@ -107,6 +116,8 @@ class _PlayerControlsScreenState extends State<PlayerControlsScreen> {
       _top = [...PlayerControlsConfig.defaultTop];
       _left = [...PlayerControlsConfig.defaultLeft];
       _right = [...PlayerControlsConfig.defaultRight];
+      _bottomOffsetX = 0;
+      _bottomOffsetY = 0;
     });
   }
 
@@ -156,6 +167,7 @@ class _PlayerControlsScreenState extends State<PlayerControlsScreen> {
             ),
             _card(slot),
           ],
+          ..._buildBottomBarPositionSection(),
           Padding(
             padding: const EdgeInsets.fromLTRB(8, 14, 8, 0),
             child: Text(
@@ -272,6 +284,177 @@ class _PlayerControlsScreenState extends State<PlayerControlsScreen> {
           'All options (Sources, Quality, Audio, Subtitles, Speed, More) stay available inside the side drawer even when hidden from the side dock.',
           style: AppText.caption.copyWith(color: AppColors.textTertiary),
         ),
+      ),
+      ..._buildBottomBarPositionSection(),
+    ];
+  }
+
+  List<Widget> _buildBottomBarPositionSection() {
+    final leftFactor = ((_bottomOffsetX + 60) / 120).clamp(0.0, 1.0);
+    final bottomPad = 8.0 + ((_bottomOffsetY + 12) / 92.0).clamp(0.0, 1.0) * 44.0;
+    return [
+      const SettingsSectionLabel('Bottom bar position'),
+      SettingsCard(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(14, 14, 14, 10),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(
+                  height: 96,
+                  decoration: BoxDecoration(
+                    color: AppColors.bg,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: AppColors.hairline),
+                  ),
+                  child: Stack(
+                    children: [
+                      Positioned(
+                        left: 10 + leftFactor * 42,
+                        right: 10 + (1.0 - leftFactor) * 42,
+                        bottom: bottomPad,
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: _bottomOffsetX < -12
+                              ? CrossAxisAlignment.start
+                              : _bottomOffsetX > 12
+                                  ? CrossAxisAlignment.end
+                                  : CrossAxisAlignment.center,
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 6,
+                                vertical: 2,
+                              ),
+                              decoration: BoxDecoration(
+                                color: Colors.white12,
+                                borderRadius: BorderRadius.circular(6),
+                              ),
+                              child: const Text(
+                                '12:34 / 24:00',
+                                style: TextStyle(
+                                  color: Colors.white70,
+                                  fontSize: 9,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: 5),
+                            Container(
+                              height: 4,
+                              decoration: BoxDecoration(
+                                color: Colors.white24,
+                                borderRadius: BorderRadius.circular(2),
+                              ),
+                              child: FractionallySizedBox(
+                                alignment: Alignment.centerLeft,
+                                widthFactor: 0.48,
+                                child: Container(
+                                  decoration: BoxDecoration(
+                                    color: AppColors.accent,
+                                    borderRadius: BorderRadius.circular(2),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Text('Left / Right', style: AppText.body),
+                    const Spacer(),
+                    Text(
+                      _bottomOffsetX == 0
+                          ? 'Center'
+                          : '${_bottomOffsetX > 0 ? '+' : ''}$_bottomOffsetX dp',
+                      style: AppText.caption.copyWith(color: AppColors.textSecondary),
+                    ),
+                  ],
+                ),
+                Slider(
+                  value: _bottomOffsetX.toDouble(),
+                  min: -60,
+                  max: 60,
+                  divisions: 24,
+                  activeColor: AppColors.accent,
+                  onChanged: (v) {
+                    final next = v.round();
+                    setState(() => _bottomOffsetX = next);
+                    _prefs.setPlayerBottomBarOffsetX(next);
+                  },
+                ),
+                Wrap(
+                  spacing: 8,
+                  children: [
+                    for (final (label, val) in [
+                      ('Left', -36),
+                      ('Center', 0),
+                      ('Right', 36),
+                    ])
+                      ChoiceChip(
+                        label: Text(label),
+                        selected: (_bottomOffsetX - val).abs() <= 4,
+                        onSelected: (_) {
+                          setState(() => _bottomOffsetX = val);
+                          _prefs.setPlayerBottomBarOffsetX(val);
+                        },
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Text('Up / Down', style: AppText.body),
+                    const Spacer(),
+                    Text(
+                      _bottomOffsetY == 0
+                          ? 'Default'
+                          : '${_bottomOffsetY > 0 ? '+' : ''}$_bottomOffsetY dp',
+                      style: AppText.caption.copyWith(color: AppColors.textSecondary),
+                    ),
+                  ],
+                ),
+                Slider(
+                  value: _bottomOffsetY.toDouble(),
+                  min: -12,
+                  max: 80,
+                  divisions: 23,
+                  activeColor: AppColors.accent,
+                  onChanged: (v) {
+                    final next = v.round();
+                    setState(() => _bottomOffsetY = next);
+                    _prefs.setPlayerBottomBarOffsetY(next);
+                  },
+                ),
+                Wrap(
+                  spacing: 8,
+                  children: [
+                    for (final (label, val) in [
+                      ('Low', -8),
+                      ('Default', 0),
+                      ('Higher', 28),
+                      ('Top', 56),
+                    ])
+                      ChoiceChip(
+                        label: Text(label),
+                        selected: (_bottomOffsetY - val).abs() <= 4,
+                        onSelected: (_) {
+                          setState(() => _bottomOffsetY = val);
+                          _prefs.setPlayerBottomBarOffsetY(val);
+                        },
+                      ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ],
       ),
     ];
   }

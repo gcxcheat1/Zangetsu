@@ -353,6 +353,23 @@ class PlaybackPrefs {
 
   Future<void> resetStudioSideDock() => _box.delete('studioSideDock');
 
+  /// Horizontal offset (-60..60 dp) for the player bottom seekbar/time bar.
+  int get playerBottomBarOffsetX =>
+      ((_box.get('playerBottomBarOffsetX') as num?)?.toInt() ?? 0).clamp(-60, 60);
+  Future<void> setPlayerBottomBarOffsetX(int value) =>
+      _box.put('playerBottomBarOffsetX', value.clamp(-60, 60));
+
+  /// Vertical offset (-12..80 dp) for the player bottom seekbar/time bar.
+  int get playerBottomBarOffsetY =>
+      ((_box.get('playerBottomBarOffsetY') as num?)?.toInt() ?? 0).clamp(-12, 80);
+  Future<void> setPlayerBottomBarOffsetY(int value) =>
+      _box.put('playerBottomBarOffsetY', value.clamp(-12, 80));
+
+  Future<void> resetPlayerBottomBarPosition() async {
+    await _box.delete('playerBottomBarOffsetX');
+    await _box.delete('playerBottomBarOffsetY');
+  }
+
   /// Whether to automatically start the next episode when one finishes.
   bool get autoplayNext => _box.get('autoplayNext', defaultValue: true) as bool;
   Future<void> setAutoplayNext(bool value) => _box.put('autoplayNext', value);

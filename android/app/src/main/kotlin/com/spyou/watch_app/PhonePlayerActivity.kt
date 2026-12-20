@@ -149,6 +149,8 @@ class PhonePlayerActivity : Activity() {
     private var akatsukiDrawer: AkatsukiSideDrawer? = null
     private var akatsukiEnhance = "natural"
     private var akatsukiZoomPct = 100
+    private var bottomBarOffsetXDp = 0
+    private var bottomBarOffsetYDp = 0
     private lateinit var quickActions: ViewGroup
     private lateinit var btnPlay: android.widget.ImageView
     private lateinit var seek: android.widget.SeekBar
@@ -721,6 +723,10 @@ class PhonePlayerActivity : Activity() {
         subtitleOutlineWidth = intent.getFloatExtra(PhonePlayerIntent.EXTRA_SUB_OUTLINE_WIDTH, 2f)
         subtitleEdgeColor = intent.getIntExtra(PhonePlayerIntent.EXTRA_SUB_EDGE_COLOR, android.graphics.Color.BLACK)
         updateSubtitleFont(intent.getStringExtra(PhonePlayerIntent.EXTRA_SUB_FONT))
+
+        akatsukiDesign = intent.getBooleanExtra(PhonePlayerIntent.EXTRA_AKATSUKI_DESIGN, false)
+        bottomBarOffsetXDp = intent.getIntExtra(PhonePlayerIntent.EXTRA_BOTTOM_BAR_OFFSET_X, 0).coerceIn(-60, 60)
+        bottomBarOffsetYDp = intent.getIntExtra(PhonePlayerIntent.EXTRA_BOTTOM_BAR_OFFSET_Y, 0).coerceIn(-12, 80)
 
         bindWatchInfo()
         updateOrientationLayout()
@@ -1681,10 +1687,24 @@ class PhonePlayerActivity : Activity() {
         }
         miniSpace?.visibility = if (mini) View.VISIBLE else View.GONE
         val bottomBarParams = bottomBar.layoutParams as android.widget.FrameLayout.LayoutParams
-        bottomBarParams.marginStart = dp(if (mini) 12 else 40)
-        bottomBarParams.marginEnd = dp(if (mini) 12 else 40)
-        bottomBarParams.bottomMargin = if (mini) dp(4) else
-            resources.getDimensionPixelSize(R.dimen.phone_player_bottom_bar_bottom_margin)
+        if (mini) {
+            bottomBarParams.marginStart = dp(12)
+            bottomBarParams.marginEnd = dp(12)
+            bottomBarParams.bottomMargin = dp(4)
+            (timeRow as? LinearLayout)?.gravity = Gravity.CENTER_VERTICAL
+        } else {
+            val baseSide = dp(40)
+            val shiftX = dp(bottomBarOffsetXDp)
+            bottomBarParams.marginStart = (baseSide + shiftX).coerceIn(dp(6), dp(140))
+            bottomBarParams.marginEnd = (baseSide - shiftX).coerceIn(dp(6), dp(140))
+            val defaultBottom = resources.getDimensionPixelSize(R.dimen.phone_player_bottom_bar_bottom_margin)
+            bottomBarParams.bottomMargin = (defaultBottom + dp(bottomBarOffsetYDp)).coerceAtLeast(dp(2))
+            (timeRow as? LinearLayout)?.gravity = when {
+                bottomBarOffsetXDp < -12 -> Gravity.START or Gravity.CENTER_VERTICAL
+                bottomBarOffsetXDp > 12 -> Gravity.END or Gravity.CENTER_VERTICAL
+                else -> Gravity.CENTER
+            }
+        }
         bottomBar.layoutParams = bottomBarParams
         if (mini) {
             timeText.setTextColor(android.graphics.Color.WHITE)

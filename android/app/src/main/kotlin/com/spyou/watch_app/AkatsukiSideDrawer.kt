@@ -247,9 +247,9 @@ class AkatsukiSideDrawer(
             Tab.SOURCES to R.drawable.phone_player_sources,
             Tab.QUALITY to R.drawable.phone_player_quality,
             Tab.AUDIO to R.drawable.phone_player_tracks,
-            Tab.SUBTITLES to null,
+            Tab.SUBTITLES to R.drawable.phone_player_captions,
             Tab.SPEED to R.drawable.phone_player_speed,
-            Tab.MORE to R.drawable.phone_player_more,
+            Tab.MORE to R.drawable.phone_player_tune,
         )
         for ((t, iconRes) in tabs) {
             val selected = t == active
@@ -260,22 +260,11 @@ class AkatsukiSideDrawer(
                     shape = GradientDrawable.OVAL
                     setColor(if (selected) accentColor else Color.TRANSPARENT)
                 }
-                if (iconRes != null) {
-                    val iv = ImageView(context).apply {
-                        setImageResource(iconRes)
-                        setColorFilter(if (selected) Color.WHITE else 0xB3FFFFFF.toInt())
-                    }
-                    addView(iv, FrameLayout.LayoutParams(dp(20), dp(20), Gravity.CENTER))
-                } else {
-                    val tv = TextView(context).apply {
-                        text = "CC"
-                        gravity = Gravity.CENTER
-                        textSize = 12f
-                        typeface = Typeface.DEFAULT_BOLD
-                        setTextColor(if (selected) Color.WHITE else 0xB3FFFFFF.toInt())
-                    }
-                    addView(tv, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+                val iv = ImageView(context).apply {
+                    setImageResource(iconRes)
+                    setColorFilter(if (selected) Color.WHITE else 0xB3FFFFFF.toInt())
                 }
+                addView(iv, FrameLayout.LayoutParams(dp(20), dp(20), Gravity.CENTER))
                 setOnClickListener {
                     callbacks.onInteract()
                     currentTab = t
