@@ -20,9 +20,6 @@ import kotlin.math.abs
 /**
  * Draggable Akatsuki side pill dock + collapse/expand arrow overlay hosted inside
  * [PhonePlayerActivity] when the Akatsuki player is selected.
- *
- * Uses Android Player's ExoPlayer engine and native menus while preserving
- * Akatsuki's draggable side dock, lock button, and collapse arrow.
  */
 @SuppressLint("ClickableViewAccessibility")
 class AkatsukiDockOverlay(
@@ -37,9 +34,12 @@ class AkatsukiDockOverlay(
     private val onAction: (String) -> Unit,
 ) {
     private val prefs = context.getSharedPreferences("akatsuki_dock_prefs", Context.MODE_PRIVATE)
-    private var dockRight: Boolean = prefs.getBoolean("side_right", initialRight)
+    var dockRight: Boolean = prefs.getBoolean("side_right", initialRight)
+        private set
     private var dockYFraction: Float = prefs.getFloat("dock_y", initialYFraction).coerceIn(-0.9f, 0.9f)
     private var collapsed: Boolean = true
+    private var drawerOpen: Boolean = false
+    private var orderedRight: Boolean? = null
 
     private val density = context.resources.displayMetrics.density
     private fun dp(v: Int): Int = (v * density + 0.5f).toInt()
@@ -69,7 +69,7 @@ class AkatsukiDockOverlay(
         setOnClickListener {
             onInteract()
             collapsed = !collapsed
-            syncLayout()
+            syncVisibility()
         }
     }
 
@@ -83,47 +83,52 @@ class AkatsukiDockOverlay(
                 ViewGroup.LayoutParams.WRAP_CONTENT,
             ),
         )
-        rootRow.bringToFront()
         container.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
-            applyPosition()
+            rootRow.post { applyPosition() }
         }
-        rootRow.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
-            applyPosition()
-        }
-        syncLayout()
+        syncSideOrder()
+        syncVisibility()
+    }
+
+    fun setDrawerOpen(open: Boolean) {
+        drawerOpen = open
+        rootRow.visibility = if (open || dockColumn.childCount == 0) View.GONE else View.VISIBLE
     }
 
     private fun buildDockColumn() {
         dockColumn.removeAllViews()
 
-        val lockBtn = FrameLayout(context).apply {
-            isClickable = true
-            isFocusable = true
-            background = GradientDrawable().apply {
-                shape = GradientDrawable.OVAL
-                setColor(0xCC121216.toInt())
-                setStroke(dp(1), 0x22FFFFFF)
+        val showLock = dockIds.contains("lock")
+        if (showLock) {
+            val lockBtn = FrameLayout(context).apply {
+                isClickable = true
+                isFocusable = true
+                background = GradientDrawable().apply {
+                    shape = GradientDrawable.OVAL
+                    setColor(0xCC121216.toInt())
+                    setStroke(dp(1), 0x22FFFFFF)
+                }
+                val icon = ImageView(context).apply {
+                    setImageResource(android.R.drawable.ic_lock_lock)
+                    setColorFilter(Color.WHITE)
+                }
+                addView(
+                    icon,
+                    FrameLayout.LayoutParams(dp(22), dp(22), Gravity.CENTER),
+                )
+                setOnClickListener {
+                    onInteract()
+                    onAction("lock")
+                }
             }
-            val icon = ImageView(context).apply {
-                setImageResource(android.R.drawable.ic_lock_lock)
-                setColorFilter(Color.WHITE)
-            }
-            addView(
-                icon,
-                FrameLayout.LayoutParams(dp(22), dp(22), Gravity.CENTER),
+            attachDrag(lockBtn)
+            dockColumn.addView(
+                lockBtn,
+                LinearLayout.LayoutParams(dp(40), dp(40)).apply {
+                    bottomMargin = dp(6)
+                },
             )
-            setOnClickListener {
-                onInteract()
-                onAction("lock")
-            }
         }
-        attachDrag(lockBtn)
-        dockColumn.addView(
-            lockBtn,
-            LinearLayout.LayoutParams(dp(40), dp(40)).apply {
-                bottomMargin = dp(6)
-            },
-        )
 
         val pill = FrameLayout(context).apply {
             setPadding(0, dp(6), 0, dp(6))
@@ -142,59 +147,39 @@ class AkatsukiDockOverlay(
             gravity = Gravity.CENTER_HORIZONTAL
         }
 
-        val baseIds = if (dockIds.isEmpty()) {
-            listOf(
-                "subtitles",
-                "audio",
-                "sources",
-                "quality",
-                "speed",
-                "cast",
-                "fit",
-                "episodes",
-                "rotate",
-                "pip",
-                "more",
-            )
-        } else {
-            dockIds.toMutableList()
-        }
-        val effectiveIds = baseIds.toMutableList()
-        if (castSupported && !effectiveIds.contains("cast")) {
-            val insertAt = effectiveIds.indexOf("more").let { if (it >= 0) it else effectiveIds.size }
-            effectiveIds.add(insertAt, "cast")
-        }
-
-        for (id in effectiveIds) {
+        for (id in dockIds) {
+            if (id == "lock") continue
             if (id == "episodes" && isMovie) continue
             if (id == "cast" && !castSupported) continue
             val itemView = createDockItem(id) ?: continue
-            attachDrag(itemView)
             pillList.addView(
                 itemView,
                 LinearLayout.LayoutParams(dp(46), dp(36)),
             )
         }
 
-        scroll.addView(
-            pillList,
-            FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT,
-            ),
-        )
-        pill.addView(
-            scroll,
-            FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT,
-            ),
-        )
+        if (pillList.childCount > 0) {
+            scroll.addView(
+                pillList,
+                FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                ),
+            )
+            pill.addView(
+                scroll,
+                FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                ),
+            )
+            dockColumn.addView(
+                pill,
+                LinearLayout.LayoutParams(dp(50), ViewGroup.LayoutParams.WRAP_CONTENT),
+            )
+        }
 
-        dockColumn.addView(
-            pill,
-            LinearLayout.LayoutParams(dp(50), ViewGroup.LayoutParams.WRAP_CONTENT),
-        )
+        rootRow.visibility = if (dockColumn.childCount == 0 || drawerOpen) View.GONE else View.VISIBLE
     }
 
     private fun createDockItem(id: String): View? {
@@ -243,41 +228,37 @@ class AkatsukiDockOverlay(
         }
     }
 
-    private fun syncLayout() {
+    private fun syncSideOrder() {
+        if (orderedRight == dockRight && rootRow.childCount == 2) return
+        orderedRight = dockRight
         rootRow.removeAllViews()
         val arrowLp = LinearLayout.LayoutParams(dp(26), dp(42))
-        val pointInward = if (dockRight) !collapsed else collapsed
-        arrowBtn.text = if (pointInward) "›" else "‹"
+        val dockLp = LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT,
+        ).apply {
+            if (dockRight) leftMargin = dp(6) else rightMargin = dp(6)
+        }
         if (dockRight) {
             rootRow.addView(arrowBtn, arrowLp)
-            if (!collapsed) {
-                dockColumn.visibility = View.VISIBLE
-                rootRow.addView(
-                    dockColumn,
-                    LinearLayout.LayoutParams(
-                        ViewGroup.LayoutParams.WRAP_CONTENT,
-                        ViewGroup.LayoutParams.WRAP_CONTENT,
-                    ).apply { leftMargin = dp(6) },
-                )
-            }
+            rootRow.addView(dockColumn, dockLp)
         } else {
-            if (!collapsed) {
-                dockColumn.visibility = View.VISIBLE
-                rootRow.addView(
-                    dockColumn,
-                    LinearLayout.LayoutParams(
-                        ViewGroup.LayoutParams.WRAP_CONTENT,
-                        ViewGroup.LayoutParams.WRAP_CONTENT,
-                    ).apply { rightMargin = dp(6) },
-                )
-            }
+            rootRow.addView(dockColumn, dockLp)
             rootRow.addView(arrowBtn, arrowLp)
         }
         rootRow.bringToFront()
-        applyPosition()
+    }
+
+    private fun syncVisibility() {
+        val pointInward = if (dockRight) !collapsed else collapsed
+        arrowBtn.text = if (pointInward) "›" else "‹"
+        dockColumn.visibility = if (collapsed) View.GONE else View.VISIBLE
+        rootRow.bringToFront()
+        rootRow.post { applyPosition() }
     }
 
     private fun applyPosition() {
+        if (!rootRow.isAttachedToWindow) return
         val lp = rootRow.layoutParams as? FrameLayout.LayoutParams ?: return
         val h = container.height
         val targetGravity: Int
@@ -290,7 +271,8 @@ class AkatsukiDockOverlay(
             targetLeft = if (!dockRight) dp(12) else 0
             val topPad = dp(16)
             val botPad = dp(20)
-            val usableH = (h - topPad - botPad - rootRow.height).coerceAtLeast(1)
+            val rowH = if (rootRow.height > 0) rootRow.height else dp(44)
+            val usableH = (h - topPad - botPad - rowH).coerceAtLeast(1)
             val norm = ((dockYFraction + 1f) / 2f).coerceIn(0f, 1f)
             targetTop = topPad + (usableH * norm).toInt()
         } else {
@@ -323,7 +305,6 @@ class AkatsukiDockOverlay(
                     downX = ev.rawX
                     downY = ev.rawY
                     dragging = false
-                    // Return false so View.onTouchEvent handles normal tap/click cleanly.
                     false
                 }
                 MotionEvent.ACTION_MOVE -> {
@@ -357,11 +338,10 @@ class AkatsukiDockOverlay(
                             .apply()
                         rootRow.translationX = 0f
                         rootRow.translationY = 0f
-                        syncLayout()
+                        syncSideOrder()
+                        syncVisibility()
                         true
                     } else {
-                        // Do NOT call v.performClick() here: View.onTouchEvent handles
-                        // the single click when ACTION_DOWN returned false.
                         false
                     }
                 }

@@ -146,6 +146,9 @@ class PhonePlayerActivity : Activity() {
     private lateinit var controls: android.widget.FrameLayout
     private var akatsukiDesign = false
     private var akatsukiDock: AkatsukiDockOverlay? = null
+    private var akatsukiDrawer: AkatsukiSideDrawer? = null
+    private var akatsukiEnhance = "natural"
+    private var akatsukiZoomPct = 100
     private lateinit var quickActions: ViewGroup
     private lateinit var btnPlay: android.widget.ImageView
     private lateinit var seek: android.widget.SeekBar
@@ -768,16 +771,17 @@ class PhonePlayerActivity : Activity() {
                 onInteract = { bumpControls() },
                 onAction = { action ->
                     when (action) {
-                        "subtitles", "audio" -> showTracksMenu()
-                        "sources" -> showSourceMenu()
-                        "quality" -> showQualityMenu()
-                        "speed" -> showSpeedMenu()
+                        "subtitles" -> akatsukiDrawer?.open(AkatsukiSideDrawer.Tab.SUBTITLES)
+                        "audio" -> akatsukiDrawer?.open(AkatsukiSideDrawer.Tab.AUDIO)
+                        "sources" -> akatsukiDrawer?.open(AkatsukiSideDrawer.Tab.SOURCES)
+                        "quality" -> akatsukiDrawer?.open(AkatsukiSideDrawer.Tab.QUALITY)
+                        "speed" -> akatsukiDrawer?.open(AkatsukiSideDrawer.Tab.SPEED)
+                        "more" -> akatsukiDrawer?.open(AkatsukiSideDrawer.Tab.MORE)
                         "cast" -> pickCast()
-                        "fit" -> showDisplayMenu()
+                        "fit" -> cycleDisplayMode()
                         "episodes" -> if (!isMovie) showEpisodeMenu()
                         "rotate" -> toggleRotation()
                         "info" -> showInfo()
-                        "more" -> showMoreMenu()
                         "lock" -> setControlsLocked(true)
                         "pip" -> {
                             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
@@ -790,6 +794,11 @@ class PhonePlayerActivity : Activity() {
                         }
                     }
                 },
+            )
+            akatsukiDrawer = AkatsukiSideDrawer(
+                context = this,
+                container = controls,
+                callbacks = createAkatsukiDrawerCallbacks(),
             )
         }
 
@@ -4885,6 +4894,7 @@ class PhonePlayerActivity : Activity() {
     @Deprecated("Deprecated in Java")
     override fun onBackPressed() {
         if (pendingHostFront != null) return // already minimizing
+        if (akatsukiDrawer?.isOpen == true) { akatsukiDrawer?.close(); return }
         if (controlsLocked) { setControlsLocked(false); return }
         if (loadingActions.visibility == View.VISIBLE) { finish(); return }
         if (inAppMiniPlayerEnabled && (showWatchPage() || minimizeWithMorph())) return
@@ -4943,5 +4953,366 @@ class PhonePlayerActivity : Activity() {
                 or View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
                 or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
             )
+    }
+
+    private fun applyAkatsukiZoom(pct: Int) {
+        akatsukiZoomPct = pct.coerceIn(60, 200)
+        val tex = textureView() ?: return
+        val w = tex.width.toFloat()
+        val h = tex.height.toFloat()
+        val scale = akatsukiZoomPct / 100f
+        zoom = scale
+        panX = 0f
+        panY = 0f
+        if (w > 0f && h > 0f) {
+            val m = Matrix()
+            m.postTranslate(-w / 2f, -h / 2f)
+            m.postScale(scale, scale)
+            m.postTranslate(w / 2f, h / 2f)
+            tex.setTransform(m)
+            tex.invalidate()
+        } else {
+            tex.scaleX = scale
+            tex.scaleY = scale
+        }
+    }
+
+    private fun applyAkatsukiEnhance(preset: String) {
+        akatsukiEnhance = preset
+        val tex = textureView() ?: return
+        when (preset) {
+            "vivid" -> {
+                val cm = android.graphics.ColorMatrix().apply { setSaturation(1.32f) }
+                val c = 1.08f
+                val t = (1f - c) * 128f
+                cm.postConcat(
+                    android.graphics.ColorMatrix(
+                        floatArrayOf(
+                            c, 0f, 0f, 0f, t,
+                            0f, c, 0f, 0f, t,
+                            0f, 0f, c, 0f, t,
+                            0f, 0f, 0f, 1f, 0f,
+                        ),
+                    ),
+                )
+                val paint = android.graphics.Paint().apply {
+                    colorFilter = android.graphics.ColorMatrixColorFilter(cm)
+                }
+                tex.setLayerType(View.LAYER_TYPE_HARDWARE, paint)
+            }
+            "bright" -> {
+                val c = 1.05f
+                val b = 22f
+                val cm = android.graphics.ColorMatrix(
+                    floatArrayOf(
+                        c, 0f, 0f, 0f, b,
+                        0f, c, 0f, 0f, b,
+                        0f, 0f, c, 0f, b,
+                        0f, 0f, 0f, 1f, 0f,
+                    ),
+                )
+                val paint = android.graphics.Paint().apply {
+                    colorFilter = android.graphics.ColorMatrixColorFilter(cm)
+                }
+                tex.setLayerType(View.LAYER_TYPE_HARDWARE, paint)
+            }
+            else -> {
+                tex.setLayerType(View.LAYER_TYPE_NONE, null)
+            }
+        }
+    }
+
+    private fun createAkatsukiDrawerCallbacks() = object : AkatsukiSideDrawer.Callbacks {
+        override fun onInteract() = bumpControls()
+
+        override fun onVisibilityChanged(open: Boolean) {
+            akatsukiDock?.setDrawerOpen(open)
+            if (open) {
+                handler.removeCallbacks(hideRunnable)
+            } else {
+                bumpControls()
+            }
+        }
+
+        override fun isDockRight(): Boolean = akatsukiDock?.dockRight ?: true
+
+        override fun loadSources(onLoaded: (List<AkatsukiSideDrawer.SourceChoice>) -> Unit) {
+            val ch = PhonePlayerBridge.channel
+            if (ch == null) {
+                onLoaded(emptyList())
+                return
+            }
+            val index = currentIndex
+            val generation = mediaGeneration
+            ch.invokeMethod(
+                "sourcesFor",
+                mapOf("index" to index, "sessionId" to sessionId),
+                object : io.flutter.plugin.common.MethodChannel.Result {
+                    override fun success(result: Any?) {
+                        if (!uiAlive() || currentIndex != index || mediaGeneration != generation) {
+                            onLoaded(emptyList())
+                            return
+                        }
+                        val choices = mapList(result)
+                        val out = choices.mapIndexed { i, src ->
+                            val url = (src["url"] as? String).orEmpty()
+                            val label = (src["label"] as? String).orEmpty().ifBlank { "Server ${i + 1}" }
+                            val quality = (src["quality"] as? String)?.takeIf { it.isNotBlank() }
+                            val host = runCatching { android.net.Uri.parse(url).host.orEmpty() }.getOrDefault("")
+                            AkatsukiSideDrawer.SourceChoice(
+                                index = i,
+                                label = label,
+                                host = host,
+                                quality = quality,
+                                selected = url == currentUrl,
+                                onSelect = {
+                                    if (url != currentUrl && currentIndex == index && mediaGeneration == generation) {
+                                        playMirror(src)
+                                    }
+                                },
+                            )
+                        }
+                        onLoaded(out)
+                    }
+
+                    override fun error(code: String, message: String?, details: Any?) = onLoaded(emptyList())
+                    override fun notImplemented() = onLoaded(emptyList())
+                },
+            )
+        }
+
+        override fun getQualities(): List<AkatsukiSideDrawer.OptionChoice> {
+            val p = player ?: return emptyList()
+            val videoTracks = p.currentTracks.groups
+                .filter { it.type == C.TRACK_TYPE_VIDEO }
+                .flatMap { g -> (0 until g.length).map { g to it } }
+            val out = mutableListOf<AkatsukiSideDrawer.OptionChoice>()
+            val hasOverride = p.trackSelectionParameters.overrides.keys.any { it.type == C.TRACK_TYPE_VIDEO }
+            out += AkatsukiSideDrawer.OptionChoice(
+                title = "Auto (adaptive)",
+                subtitle = "Automatically adjusts to your connection",
+                selected = !hasOverride,
+                onSelect = {
+                    p.trackSelectionParameters = p.trackSelectionParameters.buildUpon()
+                        .clearOverridesOfType(C.TRACK_TYPE_VIDEO)
+                        .setTrackTypeDisabled(C.TRACK_TYPE_VIDEO, false)
+                        .build()
+                },
+            )
+            for ((g, i) in videoTracks.sortedByDescending { (g, i) -> g.getTrackFormat(i).height }) {
+                val fmt = g.getTrackFormat(i)
+                val h = fmt.height
+                val label = if (h > 0) "${h}p" else "Track ${out.size}"
+                val br = if (fmt.bitrate > 0) String.format(java.util.Locale.US, "%.1f Mbps", fmt.bitrate / 1_000_000f) else "HLS stream"
+                val sel = g.isTrackSelected(i) && p.trackSelectionParameters.overrides.containsKey(g.mediaTrackGroup)
+                out += AkatsukiSideDrawer.OptionChoice(
+                    title = label,
+                    subtitle = br,
+                    selected = sel,
+                    onSelect = {
+                        p.trackSelectionParameters = p.trackSelectionParameters.buildUpon()
+                            .clearOverridesOfType(C.TRACK_TYPE_VIDEO)
+                            .setTrackTypeDisabled(C.TRACK_TYPE_VIDEO, false)
+                            .addOverride(TrackSelectionOverride(g.mediaTrackGroup, i))
+                            .build()
+                    },
+                )
+            }
+            return out
+        }
+
+        override fun getAudioOptions(): List<AkatsukiSideDrawer.OptionChoice> {
+            val p = player ?: return emptyList()
+            val out = mutableListOf<AkatsukiSideDrawer.OptionChoice>()
+            if (categories.size > 1) {
+                for (cat in categories) {
+                    val name = when (cat.lowercase()) {
+                        "dub" -> getString(R.string.phone_player_version_dub)
+                        else -> getString(R.string.phone_player_version_sub)
+                    }
+                    out += AkatsukiSideDrawer.OptionChoice(
+                        title = name.uppercase(),
+                        subtitle = "Switch stream version",
+                        selected = cat == currentCategory,
+                        onSelect = { if (cat != currentCategory) switchCategory(cat) },
+                    )
+                }
+            }
+            val audioTracks = p.currentTracks.groups
+                .filter { it.type == C.TRACK_TYPE_AUDIO }
+                .flatMap { g -> (0 until g.length).map { g to it } }
+            val audioOverride = audioTracks.indexOfFirst { (g, idx) ->
+                g.isTrackSelected(idx) && p.trackSelectionParameters.overrides.containsKey(g.mediaTrackGroup)
+            }
+            out += AkatsukiSideDrawer.OptionChoice(
+                title = "Default (adaptive)",
+                subtitle = "Use the track this stream marks as default",
+                selected = audioOverride < 0,
+                onSelect = { selectAudioTrack(null) },
+            )
+            audioTracks.forEachIndexed { i, (g, idx) ->
+                val f = g.getTrackFormat(idx)
+                out += AkatsukiSideDrawer.OptionChoice(
+                    title = trackLabel(f, "Audio ${i + 1}"),
+                    subtitle = audioDetail(f).ifBlank { "Audio" },
+                    selected = audioOverride == i,
+                    onSelect = { selectAudioTrack(TrackSelectionOverride(g.mediaTrackGroup, idx)) },
+                )
+            }
+            return out
+        }
+
+        override fun getSubtitleActions(): List<AkatsukiSideDrawer.OptionChoice> {
+            val list = mutableListOf(
+                AkatsukiSideDrawer.OptionChoice(
+                    title = getString(R.string.phone_player_subtitle_style),
+                    subtitle = "Font, size, color & outline",
+                    onSelect = { showSubtitleStyle() },
+                ),
+                AkatsukiSideDrawer.OptionChoice(
+                    title = "Search online",
+                    subtitle = "OpenSubtitles & online search",
+                    onSelect = {
+                        if (subtitleStyleDialog?.isShowing != true) {
+                            subtitleStyleDialog = PhonePlayerBridge.openFlutterSheet(
+                                this@PhonePlayerActivity,
+                                "openOnlineSubtitles",
+                            )
+                        }
+                    },
+                ),
+                AkatsukiSideDrawer.OptionChoice(
+                    title = "Load from file",
+                    subtitle = "Pick .srt / .ass / .vtt",
+                    onSelect = { pickSubtitleFile() },
+                ),
+                AkatsukiSideDrawer.OptionChoice(
+                    title = "Translate",
+                    subtitle = "Auto-translate current subtitle",
+                    onSelect = { translateSubtitle() },
+                ),
+            )
+            if (intent.getBooleanExtra(PhonePlayerIntent.EXTRA_STREMIO_SUBTITLES, false)) {
+                list += AkatsukiSideDrawer.OptionChoice(
+                    title = "Addon subtitles…",
+                    subtitle = "Fetch from Stremio addons",
+                    onSelect = { showAddonSubtitles() },
+                )
+            }
+            return list
+        }
+
+        override fun getSubtitleOptions(): List<AkatsukiSideDrawer.OptionChoice> {
+            val p = player ?: return emptyList()
+            val textTracks = p.currentTracks.groups
+                .filter { it.type == C.TRACK_TYPE_TEXT }
+                .flatMap { g -> (0 until g.length).map { g to it } }
+            val textOff = p.trackSelectionParameters.disabledTrackTypes.contains(C.TRACK_TYPE_TEXT)
+            val textIndex = if (textOff) -1 else textTracks.indexOfFirst { (g, i) -> g.isTrackSelected(i) }
+            val out = mutableListOf<AkatsukiSideDrawer.OptionChoice>()
+            out += AkatsukiSideDrawer.OptionChoice(
+                title = "Off",
+                subtitle = "Hide subtitles",
+                selected = textOff || textIndex < 0,
+                onSelect = { selectTextTrack(null) },
+            )
+            textTracks.forEachIndexed { i, (g, idx) ->
+                val f = g.getTrackFormat(idx)
+                out += AkatsukiSideDrawer.OptionChoice(
+                    title = trackLabel(f, "Track ${i + 1}"),
+                    subtitle = f.language ?: "Subtitles",
+                    selected = textIndex == i,
+                    onSelect = { selectTextTrack(TrackSelectionOverride(g.mediaTrackGroup, idx)) },
+                )
+            }
+            return out
+        }
+
+        override fun getCurrentSpeed(): Float = player?.playbackParameters?.speed ?: 1f
+
+        override fun getEndsAtLabel(): String {
+            val p = player ?: return ""
+            val dur = p.duration
+            val pos = p.currentPosition
+            if (dur <= 0L || pos >= dur) return ""
+            val rate = p.playbackParameters.speed.coerceAtLeast(0.25f)
+            val remMs = ((dur - pos) / rate).toLong()
+            val endAt = System.currentTimeMillis() + remMs
+            val fmt = java.text.SimpleDateFormat("h:mm a", java.util.Locale.getDefault())
+            return "Ends at ${fmt.format(java.util.Date(endAt))}"
+        }
+
+        override fun onSelectSpeed(rate: Float) {
+            player?.playbackParameters = PlaybackParameters(rate)
+        }
+
+        override fun getFitIndex(): Int = resizeIndex
+
+        override fun onSelectFitIndex(idx: Int) {
+            val modes = intArrayOf(
+                AspectRatioFrameLayout.RESIZE_MODE_FIT,
+                AspectRatioFrameLayout.RESIZE_MODE_FILL,
+                AspectRatioFrameLayout.RESIZE_MODE_ZOOM,
+            )
+            resizeIndex = idx.coerceIn(0, modes.lastIndex)
+            playerView.resizeMode = modes[resizeIndex]
+        }
+
+        override fun getZoomPct(): Int = akatsukiZoomPct
+
+        override fun onZoomDelta(delta: Int) = applyAkatsukiZoom(akatsukiZoomPct + delta)
+
+        override fun getEnhancePreset(): String = akatsukiEnhance
+
+        override fun onSelectEnhance(preset: String) = applyAkatsukiEnhance(preset)
+
+        override fun areCaptionsOn(): Boolean {
+            val p = player ?: return false
+            val textOff = p.trackSelectionParameters.disabledTrackTypes.contains(C.TRACK_TYPE_TEXT)
+            if (textOff) return false
+            return p.currentTracks.groups
+                .filter { it.type == C.TRACK_TYPE_TEXT }
+                .any { g -> (0 until g.length).any { g.isTrackSelected(it) } }
+        }
+
+        override fun onToggleCaptions() {
+            val p = player ?: return
+            if (areCaptionsOn()) {
+                selectTextTrack(null)
+            } else {
+                val first = p.currentTracks.groups
+                    .filter { it.type == C.TRACK_TYPE_TEXT }
+                    .firstOrNull { it.length > 0 }
+                if (first != null) {
+                    selectTextTrack(TrackSelectionOverride(first.mediaTrackGroup, 0))
+                } else {
+                    toast("No subtitle tracks")
+                }
+            }
+        }
+
+        override fun onPip() {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
+                packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_PICTURE_IN_PICTURE)
+            ) {
+                runCatching {
+                    enterPictureInPictureMode(android.app.PictureInPictureParams.Builder().build())
+                }
+            }
+        }
+
+        override fun onRotate() = toggleRotation()
+
+        override fun canCast(): Boolean = castSupported
+
+        override fun onCast() = pickCast()
+
+        override fun onInfo() = showInfo()
+
+        override fun onDecoder() = showDecoderMenu()
+
+        override fun onSleepTimer() = showSleepMenu()
+
+        override fun onSwitchPlayer() = requestManualSwitch()
     }
 }

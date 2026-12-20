@@ -311,6 +311,7 @@ class PlaybackPrefs {
       _box.put('studioEnhancePreset', value);
 
   static const List<String> defaultStudioSideDock = [
+    'lock',
     'subtitles',
     'audio',
     'sources',
@@ -325,6 +326,7 @@ class PlaybackPrefs {
   ];
 
   static const List<String> allStudioDockIds = [
+    'lock',
     'subtitles',
     'audio',
     'sources',
@@ -342,7 +344,7 @@ class PlaybackPrefs {
   /// Ordered action IDs shown on Akatsuki's side dock.
   List<String> get studioSideDock {
     final raw = (_box.get('studioSideDock') as List?)?.cast<String>();
-    if (raw == null || raw.isEmpty) return defaultStudioSideDock;
+    if (raw == null) return defaultStudioSideDock;
     return raw.where(allStudioDockIds.contains).toList();
   }
 

@@ -29,6 +29,7 @@ class _PlayerControlsScreenState extends State<PlayerControlsScreen> {
   late List<String> _studioDock;
 
   static const _studioLabels = <String, (String label, IconData icon)>{
+    'lock': ('Lock controls', Icons.lock_outline_rounded),
     'subtitles': ('Subtitles (CC)', Icons.closed_caption_outlined),
     'audio': ('Audio', Icons.graphic_eq_rounded),
     'sources': ('Sources', Icons.layers_outlined),
