@@ -1090,7 +1090,7 @@ class _FloatingDock extends StatelessWidget {
 (IconData, IconData)? _iconFor(DockTab t) => switch (t) {
   DockTab.downloads => (Icons.download_outlined, Icons.download_rounded),
   DockTab.history => (Icons.history_outlined, Icons.history_rounded),
-  DockTab.sources => (Icons.extension_outlined, Icons.extension_rounded),
+  DockTab.sources => (Icons.dns_outlined, Icons.dns_rounded),
   _ => null,
 };
 
@@ -1142,12 +1142,12 @@ class _DockItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = selected ? Colors.white : AppColors.textSecondary;
-    final labelColor = selected ? AppColors.accent : AppColors.textSecondary;
+    final showLabel = selected && labelOpacity > 0.15;
+    final iconColor = selected
+        ? const Color(0xFFFAD4D8)
+        : AppColors.textSecondary;
     return Expanded(
-      // The name lives here, not on the Text below: collapsed, that Text has
-      // zero height and drops out of the tree, and a screen reader was left
-      // with four unlabelled buttons.
+      flex: showLabel ? 2 : 1,
       child: Semantics(
         label: label,
         button: true,
@@ -1155,70 +1155,64 @@ class _DockItem extends StatelessWidget {
         container: true,
         child: InkWell(
           onTap: onTap,
-          borderRadius: BorderRadius.circular(18),
+          borderRadius: BorderRadius.circular(22),
           child: ConstrainedBox(
             constraints: const BoxConstraints(minHeight: _FloatingDock._tapMin),
             child: Center(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 2),
-                child: Column(
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 220),
+                curve: Curves.easeOutCubic,
+                padding: EdgeInsets.symmetric(
+                  horizontal: showLabel ? 14 : 10,
+                  vertical: 8,
+                ),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(22),
+                  color: selected
+                      ? AppColors.accent.withValues(alpha: 0.28)
+                      : Colors.transparent,
+                ),
+                child: Row(
                   mainAxisSize: MainAxisSize.min,
+                  mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    AnimatedContainer(
-                      duration: const Duration(milliseconds: 220),
-                      curve: Curves.easeOutCubic,
-                      width: 40,
-                      height: 34,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: selected
-                            ? AppColors.accent.withValues(alpha: 0.85)
-                            : Colors.transparent,
-                      ),
-                      child: Center(
-                        child: _DockPop(
-                          selected: selected,
-                          child: glyph != null
-                              ? DockIcon(glyph!, color: color, filled: selected)
-                              : Icon(
-                                  selected ? icon!.$2 : icon!.$1,
-                                  color: color,
-                                  size: 22,
-                                ),
-                        ),
-                      ),
+                    _DockPop(
+                      selected: selected,
+                      child: glyph != null
+                          ? DockIcon(
+                              glyph!,
+                              color: iconColor,
+                              filled: selected,
+                              size: 22,
+                            )
+                          : Icon(
+                              selected ? icon!.$2 : icon!.$1,
+                              color: iconColor,
+                              size: 22,
+                            ),
                     ),
-                    // Folded away, not just faded: heightFactor takes the row's
-                    // height with it, which is what lets the pill actually shrink.
-                    ClipRect(
-                      child: Align(
-                        alignment: Alignment.topCenter,
-                        heightFactor: labelOpacity,
-                        child: Padding(
-                          padding: const EdgeInsets.only(top: 3),
-                          child: ExcludeSemantics(
-                            child: Opacity(
-                              opacity: labelOpacity,
-                              child: Text(
-                                label,
-                                maxLines: 1,
-                                overflow: TextOverflow.clip,
-                                softWrap: false,
-                                style: TextStyle(
-                                  fontSize: 10,
-                                  height: 1.2,
-                                  letterSpacing: 0.1,
-                                  color: labelColor,
-                                  fontWeight: selected
-                                      ? FontWeight.w600
-                                      : FontWeight.w400,
-                                ),
+                    if (showLabel) ...[
+                      const SizedBox(width: 7),
+                      Flexible(
+                        child: ExcludeSemantics(
+                          child: Opacity(
+                            opacity: labelOpacity,
+                            child: Text(
+                              label,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              softWrap: false,
+                              style: const TextStyle(
+                                fontSize: 13,
+                                height: 1.15,
+                                color: Colors.white,
+                                fontWeight: FontWeight.w600,
                               ),
                             ),
                           ),
                         ),
                       ),
-                    ),
+                    ],
                   ],
                 ),
               ),
@@ -1309,12 +1303,13 @@ class _ProfileDockItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = selected ? AppColors.accent : AppColors.textSecondary;
+    final showLabel = selected && labelOpacity > 0.15;
+    final color = selected ? const Color(0xFFFAD4D8) : AppColors.textSecondary;
     final profile = sl.isRegistered<ViewerProfileStore>()
         ? sl<ViewerProfileStore>().activeProfile
         : null;
     return Expanded(
-      // See [_DockItem]: the name has to survive the label folding away.
+      flex: showLabel ? 2 : 1,
       child: Semantics(
         label: context.l10n.profile,
         button: true,
@@ -1325,17 +1320,29 @@ class _ProfileDockItem extends StatelessWidget {
         child: InkWell(
           onTap: onTap,
           onLongPress: () => unawaited(openProfileSwitcher(context)),
-          borderRadius: BorderRadius.circular(18),
+          borderRadius: BorderRadius.circular(22),
           child: ConstrainedBox(
             constraints: const BoxConstraints(minHeight: _FloatingDock._tapMin),
             child: Center(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 2),
-                child: Column(
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 220),
+                curve: Curves.easeOutCubic,
+                padding: EdgeInsets.symmetric(
+                  horizontal: showLabel ? 14 : 10,
+                  vertical: 8,
+                ),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(22),
+                  color: selected
+                      ? AppColors.accent.withValues(alpha: 0.28)
+                      : Colors.transparent,
+                ),
+                child: Row(
                   mainAxisSize: MainAxisSize.min,
+                  mainAxisAlignment: MainAxisAlignment.center,
                   children: [
                     SizedBox(
-                      height: 25,
+                      height: 24,
                       child: Center(
                         child: _DockPop(
                           selected: selected,
@@ -1441,37 +1448,28 @@ class _ProfileDockItem extends StatelessWidget {
                         ),
                       ),
                     ),
-                    // Folded away, not just faded: heightFactor takes the row's
-                    // height with it, which is what lets the pill actually shrink.
-                    ClipRect(
-                      child: Align(
-                        alignment: Alignment.topCenter,
-                        heightFactor: labelOpacity,
-                        child: Padding(
-                          padding: const EdgeInsets.only(top: 3),
-                          child: ExcludeSemantics(
-                            child: Opacity(
-                              opacity: labelOpacity,
-                              child: Text(
-                                context.l10n.profile,
-                                maxLines: 1,
-                                overflow: TextOverflow.clip,
-                                softWrap: false,
-                                style: TextStyle(
-                                  fontSize: 10,
-                                  height: 1.2,
-                                  letterSpacing: 0.1,
-                                  color: color,
-                                  fontWeight: selected
-                                      ? FontWeight.w600
-                                      : FontWeight.w400,
-                                ),
+                    if (showLabel) ...[
+                      const SizedBox(width: 7),
+                      Flexible(
+                        child: ExcludeSemantics(
+                          child: Opacity(
+                            opacity: labelOpacity,
+                            child: Text(
+                              context.l10n.profile,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              softWrap: false,
+                              style: const TextStyle(
+                                fontSize: 13,
+                                height: 1.15,
+                                color: Colors.white,
+                                fontWeight: FontWeight.w600,
                               ),
                             ),
                           ),
                         ),
                       ),
-                    ),
+                    ],
                   ],
                 ),
               ),

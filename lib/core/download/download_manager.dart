@@ -312,7 +312,9 @@ class DownloadManager extends ChangeNotifier with WidgetsBindingObserver {
             status: DownloadStatus.downloading,
             progress: p,
             bytesDownloaded: bytesDl != null && bytesDl > 0 ? bytesDl : null,
-            bytesTotal: bytesTot != null && bytesTot > 0 ? bytesTot : null,
+            bytesTotal: rec.bytesTotal <= 0 && bytesTot != null && bytesTot > 0
+                ? bytesTot
+                : null,
           ),
         );
       });

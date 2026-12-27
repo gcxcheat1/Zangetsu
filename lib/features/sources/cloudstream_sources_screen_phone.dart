@@ -709,7 +709,17 @@ class _CsScreenRepoSectionState extends State<_CsScreenRepoSection> {
                 Expanded(
                   child: GestureDetector(
                     behavior: HitTestBehavior.opaque,
-                    onTap: () => setState(() => _expanded = !_expanded),
+                    onTap: () {
+                      if (group.url.isNotEmpty) {
+                        Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => _CsRepoDetailScreen(group: group),
+                          ),
+                        );
+                      } else {
+                        setState(() => _expanded = !_expanded);
+                      }
+                    },
                     child: Row(
                       children: [
                         AnimatedRotation(
@@ -1194,6 +1204,332 @@ class _CsScreenAddRepoDialogState extends State<_CsScreenAddRepoDialog> {
           child: Text(context.l10n.navTabsAdd),
         ),
       ],
+    );
+  }
+}
+
+class _CsRepoDetailScreen extends StatefulWidget {
+  const _CsRepoDetailScreen({required this.group});
+  final CsRepoGroup group;
+
+  @override
+  State<_CsRepoDetailScreen> createState() => _CsRepoDetailScreenState();
+}
+
+class _CsRepoDetailScreenState extends State<_CsRepoDetailScreen> {
+  final TextEditingController _search = TextEditingController();
+  String _query = '';
+  String _selectedType = 'All';
+  String _selectedLang = 'All';
+  bool _fetching = false;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.group.catalog.isEmpty && widget.group.url.isNotEmpty) {
+      _fetching = true;
+      sl<CloudStreamManager>().ensureCatalog(widget.group.url).whenComplete(() {
+        if (mounted) setState(() => _fetching = false);
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
+
+  void _pickLanguage(List<String> langs) {
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: AppColors.surface,
+      showDragHandle: true,
+      builder: (ctx) => SafeArea(
+        child: ListView(
+          shrinkWrap: true,
+          children: [
+            for (final lang in ['All', ...langs])
+              ListTile(
+                leading: Icon(
+                  _selectedLang == lang
+                      ? Icons.radio_button_checked_rounded
+                      : Icons.radio_button_off_rounded,
+                  color: _selectedLang == lang
+                      ? AppColors.accent
+                      : AppColors.textSecondary,
+                ),
+                title: Text(lang, style: AppText.body),
+                onTap: () {
+                  setState(() => _selectedLang = lang);
+                  Navigator.pop(ctx);
+                },
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final manager = sl<CloudStreamManager>();
+    return ListenableBuilder(
+      listenable: manager,
+      builder: (context, _) {
+        final liveGroup =
+            manager.repoGroups
+                .where((g) => g.url == widget.group.url)
+                .firstOrNull ??
+            widget.group;
+        final catalog = liveGroup.catalog;
+        final langs = <String>{
+          for (final p in catalog)
+            if ((p.language ?? '').trim().isNotEmpty) p.language!.trim(),
+        }.toList()..sort();
+
+        final langFiltered = _selectedLang == 'All'
+            ? catalog
+            : catalog
+                  .where((p) => (p.language ?? '').trim() == _selectedLang)
+                  .toList();
+
+        final typeCounts = <String, int>{};
+        for (final p in langFiltered) {
+          for (final t in p.tvTypes) {
+            final clean = t.trim();
+            if (clean.isNotEmpty) {
+              typeCounts[clean] = (typeCounts[clean] ?? 0) + 1;
+            }
+          }
+        }
+        final typeTabs = <String>['All', ...typeCounts.keys.toList()..sort()];
+        final q = _query.trim().toLowerCase();
+        final filtered = langFiltered.where((p) {
+          if (_selectedType != 'All' &&
+              !p.tvTypes.any((t) => t.trim() == _selectedType)) {
+            return false;
+          }
+          if (q.isNotEmpty && !p.name.toLowerCase().contains(q)) {
+            return false;
+          }
+          return true;
+        }).toList();
+
+        final title = liveGroup.name.isNotEmpty
+            ? liveGroup.name
+            : context.l10n.cloudStream;
+        final updates = manager.updatesFor(liveGroup.url);
+
+        return Scaffold(
+          backgroundColor: AppColors.bg,
+          appBar: AppBar(
+            backgroundColor: AppColors.bg,
+            surfaceTintColor: Colors.transparent,
+            leadingWidth: 62,
+            leading: Padding(
+              padding: const EdgeInsets.only(left: 16),
+              child: Center(
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(20),
+                  onTap: () => Navigator.of(context).pop(),
+                  child: Container(
+                    width: 38,
+                    height: 38,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: AppColors.surface,
+                      border: Border.all(color: AppColors.hairline),
+                    ),
+                    child: const Icon(Icons.chevron_left_rounded, size: 22),
+                  ),
+                ),
+              ),
+            ),
+            title: Text(
+              title,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: AppText.headline.copyWith(fontWeight: FontWeight.w700),
+            ),
+            actions: [
+              Padding(
+                padding: const EdgeInsets.only(right: 16),
+                child: Container(
+                  height: 38,
+                  decoration: BoxDecoration(
+                    color: AppColors.surface,
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(color: AppColors.hairline),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      IconButton(
+                        tooltip: 'Filter by language',
+                        visualDensity: VisualDensity.compact,
+                        icon: Icon(
+                          Icons.language_rounded,
+                          size: 20,
+                          color: _selectedLang != 'All'
+                              ? AppColors.accent
+                              : AppColors.textPrimary,
+                        ),
+                        onPressed: () => _pickLanguage(langs),
+                      ),
+                      PopupMenuButton<String>(
+                        icon: const Icon(Icons.more_vert_rounded, size: 20),
+                        color: AppColors.surface2,
+                        onSelected: (v) {
+                          if (v == 'check') {
+                            _checkCsUpdates(context, liveGroup);
+                          } else if (v == 'update') {
+                            _applyCsRepoUpdates(context, liveGroup);
+                          } else if (v == 'remove') {
+                            _confirmDeleteCsRepo(context, liveGroup).then((_) {
+                              if (context.mounted) Navigator.of(context).pop();
+                            });
+                          }
+                        },
+                        itemBuilder: (_) => [
+                          PopupMenuItem(
+                            value: 'check',
+                            child: Text(context.l10n.checkForUpdates),
+                          ),
+                          if (updates.isNotEmpty)
+                            PopupMenuItem(
+                              value: 'update',
+                              child: Text(
+                                'Update all (${updates.length})',
+                                style: TextStyle(color: AppColors.accent),
+                              ),
+                            ),
+                          PopupMenuItem(
+                            value: 'remove',
+                            child: Text(context.l10n.removeRepo2),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+          body: Column(
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 10),
+                child: TextField(
+                  controller: _search,
+                  onChanged: (v) => setState(() => _query = v),
+                  style: AppText.body,
+                  decoration: InputDecoration(
+                    hintText: 'Search extensions',
+                    hintStyle: AppText.body.copyWith(
+                      color: AppColors.textTertiary,
+                    ),
+                    prefixIcon: const Icon(
+                      Icons.search_rounded,
+                      color: AppColors.textTertiary,
+                      size: 20,
+                    ),
+                    filled: true,
+                    fillColor: AppColors.surface,
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 10,
+                    ),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(24),
+                      borderSide: BorderSide(color: AppColors.hairline),
+                    ),
+                    enabledBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(24),
+                      borderSide: BorderSide(color: AppColors.hairline),
+                    ),
+                  ),
+                ),
+              ),
+              SizedBox(
+                height: 36,
+                child: ListView.separated(
+                  scrollDirection: Axis.horizontal,
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  itemCount: typeTabs.length,
+                  separatorBuilder: (_, _) => const SizedBox(width: 8),
+                  itemBuilder: (_, i) {
+                    final t = typeTabs[i];
+                    final count =
+                        t == 'All' ? langFiltered.length : (typeCounts[t] ?? 0);
+                    final sel = _selectedType == t;
+                    return InkWell(
+                      borderRadius: BorderRadius.circular(18),
+                      onTap: () => setState(() => _selectedType = t),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 6,
+                        ),
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(18),
+                          color: sel
+                              ? AppColors.accent.withValues(alpha: 0.20)
+                              : AppColors.surface,
+                          border: Border.all(
+                            color: sel ? AppColors.accent : AppColors.hairline,
+                          ),
+                        ),
+                        alignment: Alignment.center,
+                        child: Text(
+                          '$t $count',
+                          style: AppText.caption.copyWith(
+                            color: sel
+                                ? AppColors.accent
+                                : AppColors.textSecondary,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ),
+              const SizedBox(height: 8),
+              Expanded(
+                child: _fetching && catalog.isEmpty
+                    ? Center(
+                        child: CircularProgressIndicator(
+                          color: AppColors.accent,
+                        ),
+                      )
+                    : ListView.builder(
+                        padding: const EdgeInsets.only(bottom: 24),
+                        itemCount: filtered.length,
+                        itemBuilder: (context, i) {
+                          final plugin = filtered[i];
+                          return _CsScreenPluginRow(
+                            key: ValueKey(
+                              'detail_${liveGroup.url}|${plugin.internalName}',
+                            ),
+                            plugin: plugin,
+                            repoUrl: liveGroup.url,
+                            installed: manager.isPluginInstalled(
+                              plugin.internalName,
+                              repoUrl: liveGroup.url,
+                            ),
+                            update: manager.updateFor(
+                              plugin.internalName,
+                              liveGroup.url,
+                            ),
+                          );
+                        },
+                      ),
+              ),
+            ],
+          ),
+        );
+      },
     );
   }
 }

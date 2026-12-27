@@ -214,7 +214,7 @@ void downloadServiceOnStart(ServiceInstance service) async {
             lastSpeedBytes = bytesDl;
           }
           final pct = (p * 100).floor();
-          final ipcGap = playbackActive ? 1000 : 450;
+          final ipcGap = playbackActive ? 1200 : 450;
           if (p >= 1.0 || now - lastInvokeMs >= ipcGap) {
             lastInvokeMs = now;
             service.invoke('progress', {

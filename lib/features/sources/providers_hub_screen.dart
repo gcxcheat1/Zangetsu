@@ -199,131 +199,228 @@ class _HubPhoneView extends StatelessWidget {
 
     return Scaffold(
       backgroundColor: AppColors.bg,
-      appBar: settingsAppBar(context.l10n.providers),
+      appBar: AppBar(
+        backgroundColor: AppColors.bg,
+        surfaceTintColor: Colors.transparent,
+        leadingWidth: 62,
+        leading: Padding(
+          padding: const EdgeInsets.only(left: 16),
+          child: Center(
+            child: InkWell(
+              borderRadius: BorderRadius.circular(20),
+              onTap: () => Navigator.of(context).pop(),
+              child: Container(
+                width: 38,
+                height: 38,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: AppColors.surface,
+                  border: Border.all(color: AppColors.hairline),
+                ),
+                child: const Icon(Icons.chevron_left_rounded, size: 22),
+              ),
+            ),
+          ),
+        ),
+        title: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              context.l10n.providers,
+              style: AppText.headline.copyWith(fontWeight: FontWeight.w700),
+            ),
+            Text(
+              '$total sources',
+              style: AppText.caption.copyWith(color: AppColors.textSecondary),
+            ),
+          ],
+        ),
+      ),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 8, 20, 40),
+        padding: const EdgeInsets.fromLTRB(0, 6, 0, 40),
         children: [
-          _HubHeader(
-            total: total,
-            // +1 for the always-shown Manga & Novel row — not a separate
-            // ecosystem count (ecoCount itself is untouched, still just
-            // Zangetsu/CS/Aniyomi/Mihon), just the header copy matching
-            // what's on screen.
-            ecoCount: ecoCount + (mangayomi == null ? 0 : 1),
-            activeName: activeName,
-            totalUpdates: totalUpdates,
+          const SettingsSectionLabel('Streaming', first: true),
+          SettingsCard(
+            children: [
+              _providerTile(
+                badge: ClipOval(
+                  child: Image.asset(
+                    'assets/icon/app_icon.png',
+                    width: 36,
+                    height: 36,
+                    fit: BoxFit.cover,
+                  ),
+                ),
+                title: 'Akatsuki',
+                subtitle: zangetsuCount > 0
+                    ? '$zangetsuCount sources'
+                    : 'No sources yet',
+                onTap: () => open(const ZangetsuSourcesScreen()),
+              ),
+              if (showCs)
+                _providerTile(
+                  badge: const _EcosystemBadge(
+                    bg: Color(0xFF121826),
+                    child: Icon(
+                      Icons.cloud_rounded,
+                      color: Color(0xFF3B82F6),
+                      size: 20,
+                    ),
+                  ),
+                  title: context.l10n.cloudStream,
+                  subtitle: csInstalled > 0
+                      ? '$csInstalled sources'
+                      : 'No sources yet',
+                  onTap: () => open(const CloudStreamSourcesScreen()),
+                ),
+              if (showAniyomi)
+                _providerTile(
+                  badge: const _EcosystemBadge(
+                    bg: Color(0xFFD32F2F),
+                    child: CircleAvatar(
+                      radius: 13,
+                      backgroundColor: Colors.white,
+                      child: Icon(
+                        Icons.play_arrow_rounded,
+                        color: Colors.black,
+                        size: 18,
+                      ),
+                    ),
+                  ),
+                  title: context.l10n.aniyomi,
+                  subtitle: aniCount > 0
+                      ? '$aniCount sources'
+                      : 'No sources yet',
+                  onTap: () => open(const AniyomiSourcesScreen()),
+                ),
+              if (sl.isRegistered<StremioManager>())
+                _providerTile(
+                  badge: ClipOval(
+                    child: Image.asset(
+                      'assets/icon/providers/stremio.png',
+                      width: 36,
+                      height: 36,
+                      fit: BoxFit.cover,
+                    ),
+                  ),
+                  title: 'Stremio',
+                  subtitle:
+                      '${sl<StremioManager>().installations.length} addon'
+                      '${sl<StremioManager>().installations.length == 1 ? '' : 's'}',
+                  onTap: () => open(const StremioSourcesScreen()),
+                ),
+            ],
           ),
-          const SizedBox(height: 24),
-          if (mangayomi != null) ...[
-            const _SectionLabel('ALL'),
-            const SizedBox(height: 12),
-            _EcoRow(
-              icon: Icons.extension_rounded,
-              title: 'Mangayomi',
-              desc: 'Streaming, manga, and novel sources',
-              info:
-                  '$mangayomiCount sources · ${mangayomi.repositories.length} repos',
-              active: activeIsMangayomi,
-              updateCount: mangayomi.updateCount,
-              onTap: () => open(const MangayomiSourcesScreen()),
-            ),
-            const SizedBox(height: 28),
-          ],
-          const _SectionLabel('STREAMING'),
-          const SizedBox(height: 12),
-          _EcoRow(
-            icon: Icons.dns_rounded,
-            title: context.l10n.zangetsu,
-            desc: 'Built-in JS providers',
-            info: '$zangetsuCount sources',
-            // Reading sources are Zangetsu providers too (activeIsZangetsu
-            // alone doesn't distinguish), so exclude them here — the Manga &
-            // Novel row owns the badge when a reading source is active. When
-            // the active source is anime/movie, activeIsReading is false and
-            // this is byte-identical to plain activeIsZangetsu, as before.
-            active: activeIsZangetsu && !activeIsReading,
-            updateCount: zUpdates,
-            onTap: () => open(const ZangetsuSourcesScreen()),
-          ),
-          if (sl.isRegistered<StremioManager>()) ...[
-            const SizedBox(height: 12),
-            _EcoRow(
-              icon: Icons.movie_filter_outlined,
-              title: 'Stremio',
-              desc: 'Addon catalogues, links and subtitles',
-              info:
-                  '${sl<StremioManager>().installations.length} addon'
-                  '${sl<StremioManager>().installations.length == 1 ? '' : 's'}',
-              active: activeId == stremioSourceId,
-              updateCount: 0,
-              onTap: () => open(const StremioSourcesScreen()),
-            ),
-          ],
-          if (showCs) ...[
-            const SizedBox(height: 12),
-            _EcoRow(
-              icon: Icons.extension_outlined,
-              title: context.l10n.cloudStream,
-              desc: 'CloudStream extensions',
-              info:
-                  '$csInstalled sources · $csRepos repo${csRepos == 1 ? '' : 's'}',
-              active: activeIsCs,
-              updateCount: csUpdates,
-              onTap: () => open(const CloudStreamSourcesScreen()),
-            ),
-          ],
-          if (showAniyomi) ...[
-            const SizedBox(height: 12),
-            _EcoRow(
-              icon: Icons.movie_filter_outlined,
-              title: context.l10n.aniyomi,
-              desc: 'Aniyomi extensions',
-              info: '$aniCount sources',
-              active: activeIsAni,
-              updateCount: aniUpdates,
-              onTap: () => open(const AniyomiSourcesScreen()),
-            ),
-          ],
-          // Reading ecosystems live under their own header so a manga/novel
-          // source never reads as a streaming one. Mihon (manga) and LNReader
-          // (novel) sit side by side here — the Zangetsu reading row was
-          // dropped because those JS sources are search-only (no
-          // popular/latest), which left Home with nothing to render.
-          //
-          // Guarded on showMihon || showLnReader: Mihon is Android-only and
-          // LNReader is gated on registration (see showLnReader above), so
-          // the header only renders when at least one row will follow it —
-          // otherwise off-Android it would show as a header with no rows.
           if (showMihon || showLnReader) ...[
-            const SizedBox(height: 28),
-            const _SectionLabel('MANGA & NOVEL'),
-            const SizedBox(height: 12),
-            if (showMihon)
-              _EcoRow(
-                icon: Icons.menu_book_outlined,
-                title: context.l10n.mihon,
-                desc: 'Mihon manga extensions',
-                info: '$mihonCount sources',
-                active: activeIsMihon,
-                updateCount: mihonUpdates,
-                onTap: () => open(const MihonSourcesScreen()),
-              ),
-            if (showMihon && showLnReader) const SizedBox(height: 12),
-            if (showLnReader)
-              _EcoRow(
-                icon: Icons.auto_stories_outlined,
-                title: context.l10n.lnreader,
-                desc: 'Novel sources',
-                info: '$lnrCount sources',
-                active: activeIsLnReader,
-                updateCount: 0,
-                onTap: () => open(const LnReaderSourcesScreen()),
-              ),
+            const SettingsSectionLabel('Manga & Novels'),
+            SettingsCard(
+              children: [
+                if (showMihon)
+                  _providerTile(
+                    badge: const _EcosystemBadge(
+                      bg: Color(0xFF1565C0),
+                      child: CircleAvatar(
+                        radius: 13,
+                        backgroundColor: Colors.white,
+                        child: Text(
+                          'み',
+                          style: TextStyle(
+                            color: Colors.black,
+                            fontSize: 13,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ),
+                    ),
+                    title: context.l10n.mihon,
+                    subtitle: mihonCount > 0
+                        ? '$mihonCount sources'
+                        : 'No sources yet',
+                    onTap: () => open(const MihonSourcesScreen()),
+                  ),
+                if (showLnReader)
+                  _providerTile(
+                    badge: const _EcosystemBadge(
+                      bg: Color(0xFF00695C),
+                      child: CircleAvatar(
+                        radius: 13,
+                        backgroundColor: Colors.white,
+                        child: Text(
+                          '読',
+                          style: TextStyle(
+                            color: Color(0xFF00695C),
+                            fontSize: 12,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ),
+                    ),
+                    title: context.l10n.lnreader,
+                    subtitle: lnrCount > 0
+                        ? '$lnrCount sources'
+                        : 'No sources yet',
+                    onTap: () => open(const LnReaderSourcesScreen()),
+                  ),
+              ],
+            ),
+          ],
+          if (mangayomi != null) ...[
+            const SettingsSectionLabel('Universal'),
+            SettingsCard(
+              children: [
+                _providerTile(
+                  badge: const _EcosystemBadge(
+                    bg: Color(0xFF3949AB),
+                    child: Text(
+                      'π',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 19,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ),
+                  title: 'Mangayomi',
+                  subtitle: mangayomiCount > 0
+                      ? '$mangayomiCount sources'
+                      : 'No sources yet',
+                  onTap: () => open(const MangayomiSourcesScreen()),
+                ),
+              ],
+            ),
           ],
         ],
       ),
     );
   }
+
+  Widget _providerTile({
+    required Widget badge,
+    required String title,
+    required String subtitle,
+    required VoidCallback onTap,
+  }) => SettingsTile(
+    icon: Icons.extension_rounded,
+    leading: badge,
+    title: title,
+    subtitle: subtitle,
+    onTap: onTap,
+  );
+}
+
+class _EcosystemBadge extends StatelessWidget {
+  const _EcosystemBadge({required this.bg, required this.child});
+  final Color bg;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: 36,
+    height: 36,
+    decoration: BoxDecoration(shape: BoxShape.circle, color: bg),
+    alignment: Alignment.center,
+    child: child,
+  );
 }
 
 /// Small all-caps label that groups the ecosystem rows into Streaming vs

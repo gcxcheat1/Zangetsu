@@ -1283,9 +1283,10 @@ class DownloadTile extends StatelessWidget {
         ? record.episodeThumbnail!
         : record.cover;
 
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-      child: InkWell(
+    return RepaintBoundary(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+        child: InkWell(
         borderRadius: BorderRadius.circular(16),
         onTap: onSelect ?? (isDone ? () => _play(context) : null),
         onLongPress: onLongPress,
@@ -1432,6 +1433,7 @@ class DownloadTile extends StatelessWidget {
           ),
         ),
       ),
+    ),
     );
   }
 }

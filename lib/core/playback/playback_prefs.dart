@@ -543,7 +543,7 @@ class PlaybackPrefs {
   ///    sub/dub · season · quality controls tucked into one line.
   /// Both return the exact same selection, so the download itself is identical.
   String get batchDownloadStyle =>
-      _box.get('batchDownloadStyle', defaultValue: 'classic') as String;
+      _box.get('batchDownloadStyle', defaultValue: 'smart') as String;
   Future<void> setBatchDownloadStyle(String value) =>
       _box.put('batchDownloadStyle', value);
 

@@ -134,7 +134,7 @@ class NavPrefs extends ChangeNotifier {
       NavBarStyle.values
           .where((value) => value.name == _box?.get(_styleKey))
           .firstOrNull ??
-      NavBarStyle.liquid;
+      NavBarStyle.dock;
 
   Future<void> setStyle(NavBarStyle value) async {
     await _box?.put(_styleKey, value.name);
