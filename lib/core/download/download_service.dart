@@ -183,7 +183,9 @@ void downloadServiceOnStart(ServiceInstance service) async {
 
       var lastPct = -1;
       var lastInvokeMs = 0;
-      var lastInvokePct = -1;
+      var lastSpeedMs = DateTime.now().millisecondsSinceEpoch;
+      var lastSpeedBytes = 0;
+      var currentSpeedBps = 0.0;
       var latestBytes = 0;
       var latestTotal = 0;
       final failReason = await hls.download(
@@ -202,18 +204,25 @@ void downloadServiceOnStart(ServiceInstance service) async {
           latestBytes = bytesDl;
           latestTotal = estTotal;
           final now = DateTime.now().millisecondsSinceEpoch;
+          final speedElapsed = now - lastSpeedMs;
+          if (speedElapsed >= 800) {
+            final deltaBytes = bytesDl - lastSpeedBytes;
+            if (deltaBytes >= 0) {
+              currentSpeedBps = deltaBytes / (speedElapsed / 1000.0);
+            }
+            lastSpeedMs = now;
+            lastSpeedBytes = bytesDl;
+          }
           final pct = (p * 100).floor();
-          final ipcGap = playbackActive ? 1500 : 900;
-          if (p >= 1.0 ||
-              (now - lastInvokeMs >= ipcGap &&
-                  (pct != lastInvokePct || now - lastInvokeMs >= 1500))) {
+          final ipcGap = playbackActive ? 1000 : 450;
+          if (p >= 1.0 || now - lastInvokeMs >= ipcGap) {
             lastInvokeMs = now;
-            lastInvokePct = pct;
             service.invoke('progress', {
               'id': id,
               'progress': p,
               'bytesDownloaded': latestBytes,
               'bytesTotal': latestTotal,
+              'bytesPerSec': currentSpeedBps,
             });
           }
           if (pct != lastPct) {
@@ -241,6 +250,14 @@ void downloadServiceOnStart(ServiceInstance service) async {
         return;
       }
 
+      final extraAudio = await hls.downloadAudioTracks(
+        url,
+        headers,
+        outputPath,
+        canceled: () => canceled.contains(id),
+        connections: connections,
+      );
+
       // Hand the local temp back to the main isolate to FINALIZE: remux the
       // concatenated TS into a real MP4 (Android MediaMuxer) and move it into
       // shared storage / the user's SAF tree. Neither MediaMuxer nor the SAF/
@@ -261,6 +278,7 @@ void downloadServiceOnStart(ServiceInstance service) async {
         'needsFinalize': true,
         'customUri': customUri,
         'sharedSubDir': sharedSubDir,
+        if (extraAudio.isNotEmpty) 'extraAudio': extraAudio,
       });
     } catch (_) {
       if (canceled.remove(id)) {

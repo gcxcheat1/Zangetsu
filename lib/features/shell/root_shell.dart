@@ -1142,7 +1142,8 @@ class _DockItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = selected ? AppColors.accent : AppColors.textSecondary;
+    final color = selected ? Colors.white : AppColors.textSecondary;
+    final labelColor = selected ? AppColors.accent : AppColors.textSecondary;
     return Expanded(
       // The name lives here, not on the Text below: collapsed, that Text has
       // zero height and drops out of the tree, and a screen reader was left
@@ -1163,8 +1164,17 @@ class _DockItem extends StatelessWidget {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    SizedBox(
-                      height: 25,
+                    AnimatedContainer(
+                      duration: const Duration(milliseconds: 220),
+                      curve: Curves.easeOutCubic,
+                      width: 40,
+                      height: 34,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: selected
+                            ? AppColors.accent.withValues(alpha: 0.85)
+                            : Colors.transparent,
+                      ),
                       child: Center(
                         child: _DockPop(
                           selected: selected,
@@ -1173,7 +1183,7 @@ class _DockItem extends StatelessWidget {
                               : Icon(
                                   selected ? icon!.$2 : icon!.$1,
                                   color: color,
-                                  size: 23,
+                                  size: 22,
                                 ),
                         ),
                       ),
@@ -1198,7 +1208,7 @@ class _DockItem extends StatelessWidget {
                                   fontSize: 10,
                                   height: 1.2,
                                   letterSpacing: 0.1,
-                                  color: color,
+                                  color: labelColor,
                                   fontWeight: selected
                                       ? FontWeight.w600
                                       : FontWeight.w400,

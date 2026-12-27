@@ -778,6 +778,19 @@ class _DownloadedShowScreenState extends State<_DownloadedShowScreen> {
         final allSelected = chosen.length == episodes.length;
         final done = records.where((r) => r.status == DownloadStatus.done);
         final bytes = done.fold<int>(0, (sum, r) => sum + r.bytesTotal);
+        final totalSpeed = manager.totalSpeedBpsFor(records);
+        final hasDownloading = records.any(
+          (r) =>
+              r.status == DownloadStatus.downloading ||
+              r.status == DownloadStatus.queued,
+        );
+        final hasPaused = records.any((r) => r.status == DownloadStatus.paused);
+        final speedLabel = totalSpeed >= 1024 * 1024
+            ? '${(totalSpeed / (1024 * 1024)).toStringAsFixed(1)} MB/s'
+            : totalSpeed >= 1024
+                ? '${(totalSpeed / 1024).round()} KB/s'
+                : '';
+
         return PopScope<Object?>(
           canPop: !_selecting && !_busy,
           onPopInvokedWithResult: (didPop, _) {
@@ -788,6 +801,7 @@ class _DownloadedShowScreenState extends State<_DownloadedShowScreen> {
             appBar: AppBar(
               backgroundColor: AppColors.bg,
               surfaceTintColor: Colors.transparent,
+              leadingWidth: 62,
               title: Text(
                 _selecting
                     ? l10n.selectedEpisodesOfTotal(
@@ -797,59 +811,121 @@ class _DownloadedShowScreenState extends State<_DownloadedShowScreen> {
                     : l10n.downloads,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: AppText.headline,
+                style: AppText.headline.copyWith(fontWeight: FontWeight.w700),
               ),
-              leading: IconButton(
-                key: const ValueKey('downloads-back-to-grid'),
-                tooltip: _selecting
-                    ? l10n.cancel
-                    : MaterialLocalizations.of(context).backButtonTooltip,
-                icon: Icon(
-                  _selecting ? Icons.close_rounded : Icons.arrow_back_rounded,
+              leading: Padding(
+                padding: const EdgeInsets.only(left: 16),
+                child: Center(
+                  child: InkWell(
+                    key: const ValueKey('downloads-back-to-grid'),
+                    borderRadius: BorderRadius.circular(20),
+                    onTap: _busy
+                        ? null
+                        : _selecting
+                        ? _clearSelection
+                        : () => Navigator.of(context).pop(),
+                    child: Container(
+                      width: 38,
+                      height: 38,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: AppColors.surface,
+                        border: Border.all(color: AppColors.hairline),
+                      ),
+                      child: Icon(
+                        _selecting
+                            ? Icons.close_rounded
+                            : Icons.chevron_left_rounded,
+                        size: 22,
+                      ),
+                    ),
+                  ),
                 ),
-                onPressed: _busy
-                    ? null
-                    : _selecting
-                    ? _clearSelection
-                    : () => Navigator.of(context).pop(),
               ),
               actions: [
-                if (_selecting) ...[
-                  IconButton(
-                    tooltip: allSelected ? l10n.clear : l10n.selectAll,
-                    icon: Icon(
-                      allSelected
-                          ? Icons.deselect_rounded
-                          : Icons.select_all_rounded,
+                Padding(
+                  padding: const EdgeInsets.only(right: 16),
+                  child: Container(
+                    height: 38,
+                    decoration: BoxDecoration(
+                      color: AppColors.surface,
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(color: AppColors.hairline),
                     ),
-                    onPressed: _busy
-                        ? null
-                        : () => setState(() {
-                            if (allSelected) {
-                              _selected.clear();
-                            } else {
-                              _selected.addAll(episodes.map((r) => r.id));
-                            }
-                          }),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (_selecting) ...[
+                          IconButton(
+                            tooltip: allSelected ? l10n.clear : l10n.selectAll,
+                            visualDensity: VisualDensity.compact,
+                            icon: Icon(
+                              allSelected
+                                  ? Icons.deselect_rounded
+                                  : Icons.select_all_rounded,
+                              size: 20,
+                            ),
+                            onPressed: _busy
+                                ? null
+                                : () => setState(() {
+                                    if (allSelected) {
+                                      _selected.clear();
+                                    } else {
+                                      _selected.addAll(
+                                        episodes.map((r) => r.id),
+                                      );
+                                    }
+                                  }),
+                          ),
+                          IconButton(
+                            tooltip: l10n.delete,
+                            visualDensity: VisualDensity.compact,
+                            icon: _busy
+                                ? const SizedBox.square(
+                                    dimension: 16,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                    ),
+                                  )
+                                : const Icon(
+                                    Icons.delete_outline_rounded,
+                                    size: 20,
+                                  ),
+                            onPressed: _busy || chosen.isEmpty
+                                ? null
+                                : () =>
+                                    _deleteSelected(chosen, episodes.length),
+                          ),
+                        ] else ...[
+                          IconButton(
+                            tooltip: l10n.selectEpisodes,
+                            visualDensity: VisualDensity.compact,
+                            icon: const Icon(
+                              Icons.checklist_rounded,
+                              size: 20,
+                            ),
+                            onPressed: () => setState(() => _selecting = true),
+                          ),
+                          IconButton(
+                            tooltip: l10n.deleteAllEpisodesTooltip,
+                            visualDensity: VisualDensity.compact,
+                            icon: const Icon(
+                              Icons.delete_outline_rounded,
+                              size: 20,
+                            ),
+                            onPressed: _busy
+                                ? null
+                                : () => _confirmDeleteShow(
+                                    context,
+                                    records,
+                                    manager,
+                                  ),
+                          ),
+                        ],
+                      ],
+                    ),
                   ),
-                  IconButton(
-                    tooltip: l10n.delete,
-                    icon: _busy
-                        ? const SizedBox.square(
-                            dimension: 18,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : const Icon(Icons.delete_outline_rounded),
-                    onPressed: _busy || chosen.isEmpty
-                        ? null
-                        : () => _deleteSelected(chosen, episodes.length),
-                  ),
-                ] else
-                  IconButton(
-                    tooltip: l10n.selectEpisodes,
-                    icon: const Icon(Icons.checklist_rounded),
-                    onPressed: () => setState(() => _selecting = true),
-                  ),
+                ),
               ],
             ),
             body: CustomScrollView(
@@ -863,20 +939,60 @@ class _DownloadedShowScreenState extends State<_DownloadedShowScreen> {
                     subtitle:
                         '${l10n.ofTotalDownloaded(done.length, records.length)} · ${fmtDownloadSize(bytes)}',
                     deleteTooltip: l10n.deleteAllEpisodesTooltip,
-                    onDelete: _selecting || _busy
-                        ? null
-                        : () => _confirmDeleteShow(context, records, manager),
+                    onDelete: null,
                   ),
                 ),
                 SliverPadding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 20,
-                    vertical: 12,
-                  ),
+                  padding: const EdgeInsets.fromLTRB(20, 14, 20, 10),
                   sliver: SliverToBoxAdapter(
-                    child: Text(
-                      l10n.episodes,
-                      style: AppText.body.copyWith(fontWeight: FontWeight.w700),
+                    child: Row(
+                      children: [
+                        if (hasDownloading || hasPaused) ...[
+                          Text(
+                            hasDownloading
+                                ? (speedLabel.isNotEmpty
+                                    ? 'Downloading · $speedLabel'
+                                    : 'Downloading')
+                                : 'Paused',
+                            style: AppText.body.copyWith(
+                              color: AppColors.accent,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          const Spacer(),
+                          TextButton(
+                            style: TextButton.styleFrom(
+                              foregroundColor: AppColors.accent,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 4,
+                              ),
+                              minimumSize: Size.zero,
+                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                            ),
+                            onPressed: () {
+                              if (hasDownloading) {
+                                unawaited(manager.pauseAll(records));
+                              } else {
+                                unawaited(manager.resumeAll(records));
+                              }
+                            },
+                            child: Text(
+                              hasDownloading ? 'Pause all' : 'Resume all',
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w700,
+                                fontSize: 13.5,
+                              ),
+                            ),
+                          ),
+                        ] else
+                          Text(
+                            l10n.episodes,
+                            style: AppText.body.copyWith(
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                      ],
                     ),
                   ),
                 ),
@@ -1106,7 +1222,9 @@ class DownloadTile extends StatelessWidget {
             ? fmtDownloadSize(record.bytesTotal)
             : l10n.downloaded,
       DownloadStatus.downloading =>
-        _downloadingText(l10n, record, pct) + _torrentSuffix(l10n),
+        record.bytesDownloaded > 0 && record.bytesTotal > 0
+            ? '${fmtDownloadSize(record.bytesDownloaded)} of ${fmtDownloadSize(record.bytesTotal)}'
+            : _downloadingText(l10n, record, pct) + _torrentSuffix(l10n),
       DownloadStatus.paused => l10n.downloadPausedProgress(pct),
       DownloadStatus.finalizing => l10n.downloadFinalizing,
       DownloadStatus.queued => l10n.downloadQueued,
@@ -1178,88 +1296,138 @@ class DownloadTile extends StatelessWidget {
             color: selected && selecting
                 ? AppColors.accentSoft
                 : AppColors.surface,
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: BorderRadius.circular(18),
             border: Border.all(
               color: selected && selecting
                   ? AppColors.accent
                   : AppColors.hairline,
             ),
           ),
-          padding: const EdgeInsets.fromLTRB(10, 10, 6, 10),
-          child: Row(
+          padding: const EdgeInsets.fromLTRB(12, 12, 6, 12),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
             children: [
-              _TileThumb(
-                url: thumb,
-                headers: record.coverHeaders,
-                record: record,
-                resume: resume,
-                width: compact ? 64 : 68,
-                selecting: selecting,
-                selected: selected,
-                onSelect: onSelect,
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Text(
-                      _epLabel(l10n),
-                      style: AppText.body.copyWith(
-                        color: AppColors.textPrimary,
-                        fontSize: compact ? 13 : 13.5,
-                        fontWeight: FontWeight.w700,
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
+              Row(
+                children: [
+                  _TileThumb(
+                    url: thumb,
+                    headers: record.coverHeaders,
+                    record: record,
+                    resume: resume,
+                    width: compact ? 88 : 74,
+                    selecting: selecting,
+                    selected: selected,
+                    onSelect: onSelect,
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Text(
+                          _epLabel(l10n),
+                          style: AppText.body.copyWith(
+                            color: AppColors.textPrimary,
+                            fontSize: compact ? 14 : 14,
+                            fontWeight: FontWeight.w700,
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          _subtitle(l10n),
+                          style: AppText.caption.copyWith(
+                            color: isDone || active
+                                ? AppColors.textSecondary
+                                : AppColors.accent,
+                            fontWeight: isDone || active ? null : FontWeight.w600,
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        if (isDone) ...[
+                          const SizedBox(height: 4),
+                          _WatchMeta(record: record, resume: resume),
+                        ],
+                      ],
                     ),
-                    const SizedBox(height: 4),
-                    Text(
-                      _subtitle(l10n),
-                      style: AppText.caption.copyWith(
-                        color: isDone
-                            ? AppColors.textSecondary
-                            : AppColors.accent,
-                        fontWeight: isDone ? null : FontWeight.w600,
+                  ),
+                  if (selecting)
+                    Padding(
+                      padding: const EdgeInsets.only(right: 8),
+                      child: Icon(
+                        selected
+                            ? Icons.check_circle_rounded
+                            : Icons.circle_outlined,
+                        color: selected
+                            ? AppColors.accent
+                            : AppColors.textTertiary,
+                        size: 22,
                       ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    if (isDone) ...[
-                      const SizedBox(height: 4),
-                      _WatchMeta(record: record, resume: resume),
-                    ],
-                    if (active) ...[
-                      const SizedBox(height: 8),
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(2),
-                        child: LinearProgressIndicator(
-                          value: record.status == DownloadStatus.finalizing
-                              ? null
-                              : (record.progress > 0 ? record.progress : null),
-                          minHeight: 3,
-                          color: AppColors.accent,
-                          backgroundColor: AppColors.surface2,
+                    )
+                  else ...[
+                    if (record.status == DownloadStatus.downloading ||
+                        record.status == DownloadStatus.paused)
+                      Padding(
+                        padding: const EdgeInsets.only(right: 4),
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(20),
+                          onTap: () {
+                            if (record.status == DownloadStatus.downloading) {
+                              unawaited(manager.pause(record));
+                            } else {
+                              unawaited(manager.resume(record));
+                            }
+                          },
+                          child: Container(
+                            width: 40,
+                            height: 40,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: AppColors.accent.withValues(alpha: 0.16),
+                            ),
+                            child: Icon(
+                              record.status == DownloadStatus.downloading
+                                  ? Icons.pause_rounded
+                                  : Icons.play_arrow_rounded,
+                              color: AppColors.accent,
+                              size: 22,
+                            ),
+                          ),
                         ),
                       ),
-                    ],
+                    _TileMenu(record: record, manager: manager),
+                  ],
+                ],
+              ),
+              if (active) ...[
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Expanded(
+                      child: _WavyDownloadBar(
+                        progress: record.status == DownloadStatus.finalizing
+                            ? 1.0
+                            : record.progress.clamp(0.0, 1.0),
+                        indeterminate:
+                            record.status == DownloadStatus.finalizing ||
+                            record.progress <= 0,
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Text(
+                      '${(record.progress * 100).round()}%',
+                      style: AppText.caption.copyWith(
+                        color: AppColors.accent,
+                        fontWeight: FontWeight.w700,
+                        fontSize: 12.5,
+                      ),
+                    ),
                   ],
                 ),
-              ),
-              if (selecting)
-                Padding(
-                  padding: const EdgeInsets.only(right: 8),
-                  child: Icon(
-                    selected
-                        ? Icons.check_circle_rounded
-                        : Icons.circle_outlined,
-                    color: selected ? AppColors.accent : AppColors.textTertiary,
-                    size: 22,
-                  ),
-                )
-              else
-                _TileMenu(record: record, manager: manager),
+              ],
             ],
           ),
         ),
@@ -1580,6 +1748,86 @@ String _clock(Duration d) {
   return d.inHours > 0
       ? '${d.inHours}:${m.toString().padLeft(2, '0')}:$s'
       : '$m:$s';
+}
+
+class _WavyDownloadBar extends StatelessWidget {
+  const _WavyDownloadBar({
+    required this.progress,
+    this.indeterminate = false,
+  });
+
+  final double progress;
+  final bool indeterminate;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      height: 12,
+      child: CustomPaint(
+        painter: _WavyDownloadBarPainter(
+          progress: progress.clamp(0.0, 1.0),
+          color: AppColors.accent,
+          trackColor: AppColors.accent.withValues(alpha: 0.22),
+          indeterminate: indeterminate,
+        ),
+      ),
+    );
+  }
+}
+
+class _WavyDownloadBarPainter extends CustomPainter {
+  const _WavyDownloadBarPainter({
+    required this.progress,
+    required this.color,
+    required this.trackColor,
+    required this.indeterminate,
+  });
+
+  final double progress;
+  final Color color;
+  final Color trackColor;
+  final bool indeterminate;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final cy = size.height / 2;
+    final fillX = (size.width * progress).clamp(6.0, size.width);
+
+    final trackPaint = Paint()
+      ..color = trackColor
+      ..strokeWidth = 2.6
+      ..strokeCap = StrokeCap.round
+      ..style = PaintingStyle.stroke;
+    canvas.drawLine(Offset(fillX, cy), Offset(size.width, cy), trackPaint);
+
+    // End dot on the track, matching the reference design.
+    canvas.drawCircle(
+      Offset(size.width - 2, cy),
+      2.2,
+      Paint()..color = color,
+    );
+
+    final wavePaint = Paint()
+      ..color = color
+      ..strokeWidth = 2.8
+      ..strokeCap = StrokeCap.round
+      ..style = PaintingStyle.stroke;
+
+    final wavePath = Path()..moveTo(0, cy);
+    const waveLen = 14.0;
+    for (double x = 0; x < fillX; x += 2) {
+      final t = (x % waveLen) / waveLen;
+      final dy = t < 0.5 ? -2.4 * (t * 2) : 2.4 * ((t - 0.5) * 2) - 1.2;
+      wavePath.lineTo(x, cy + dy);
+    }
+    canvas.drawPath(wavePath, wavePaint);
+  }
+
+  @override
+  bool shouldRepaint(_WavyDownloadBarPainter old) =>
+      old.progress != progress ||
+      old.color != color ||
+      old.indeterminate != indeterminate;
 }
 
 class _StatusGlyph extends StatelessWidget {

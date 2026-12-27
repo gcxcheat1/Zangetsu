@@ -93,6 +93,22 @@ class DownloadManager extends ChangeNotifier with WidgetsBindingObserver {
   /// out of [DownloadRecord] so it isn't persisted every tick.
   final Map<String, TorrentDownloadProgress> torrentProgress = {};
 
+  /// Live download speed in bytes/sec per active download id (HLS + MP4).
+  final Map<String, double> _speedBps = {};
+
+  double speedBpsFor(String id) =>
+      _speedBps[id] ?? torrentProgress[id]?.downSpeedBps.toDouble() ?? 0.0;
+
+  double totalSpeedBpsFor(Iterable<DownloadRecord> records) {
+    var sum = 0.0;
+    for (final r in records) {
+      if (r.status == DownloadStatus.downloading) {
+        sum += speedBpsFor(r.id);
+      }
+    }
+    return sum;
+  }
+
   static const String boxName = 'downloads';
   static const String _sharedDir = 'Akatsuki';
 
@@ -289,6 +305,8 @@ class DownloadManager extends ChangeNotifier with WidgetsBindingObserver {
         final p = (d?['progress'] as num?)?.toDouble() ?? rec.progress;
         final bytesDl = (d?['bytesDownloaded'] as num?)?.toInt();
         final bytesTot = (d?['bytesTotal'] as num?)?.toInt();
+        final bps = (d?['bytesPerSec'] as num?)?.toDouble();
+        if (bps != null && bps >= 0) _speedBps[id] = bps;
         _putProgress(
           rec.copyWith(
             status: DownloadStatus.downloading,
@@ -301,10 +319,13 @@ class DownloadManager extends ChangeNotifier with WidgetsBindingObserver {
       svc.on('done').listen((d) async {
         final id = d?['id'] as String?;
         if (id == null) return;
+        _speedBps.remove(id);
         final rec = _records[id];
         if (rec == null || _isCanceled(id)) return;
         _candidates.remove(id);
         var path = d?['filePath'] as String?;
+        final extraAudio =
+            (d?['extraAudio'] as List?)?.cast<String>() ?? const <String>[];
         // The isolate handed back the local .ts temp; remux it to a real .mp4
         // (Android) and move it into shared storage / the user's SAF folder here.
         if (path != null && d?['needsFinalize'] == true) {
@@ -317,8 +338,15 @@ class DownloadManager extends ChangeNotifier with WidgetsBindingObserver {
             path,
             customUri: d?['customUri'] as String?,
             subDir: d?['sharedSubDir'] as String?,
+            extraAudio: extraAudio,
           );
           if (finalized != null) path = finalized;
+        }
+        for (final audioPath in extraAudio) {
+          try {
+            final f = File(audioPath);
+            if (await f.exists()) await f.delete();
+          } catch (_) {}
         }
         if (_isCanceled(id)) {
           if (path != null && !isUriPath(path)) {
@@ -1000,13 +1028,18 @@ class DownloadManager extends ChangeNotifier with WidgetsBindingObserver {
   /// Remux the concatenated-TS file at [input] into a real MP4 at [output] via
   /// the native MediaMuxer (stream-copy). Returns true on success; false on
   /// non-Android and on any native failure, so callers fall back to a `.ts`.
-  Future<bool> _remuxToMp4(String input, String output) async {
+  Future<bool> _remuxToMp4(
+    String input,
+    String output, {
+    List<String> extraAudio = const [],
+  }) async {
     if (!Platform.isAndroid) return false;
     try {
       final ok = await _downloadChannel
           .invokeMethod<bool>('remuxTsToMp4', {
             'input': input,
             'output': output,
+            if (extraAudio.isNotEmpty) 'extraAudio': extraAudio,
           })
           // MediaMuxer can sit forever on a stream it cannot parse, and a
           // native call that never returns is not an error — nothing throws,
@@ -1059,6 +1092,7 @@ class DownloadManager extends ChangeNotifier with WidgetsBindingObserver {
     String tsPath, {
     String? customUri,
     String? subDir,
+    List<String> extraAudio = const [],
   }) async {
     final dir = subDir ?? _sharedDir;
     // A detected drive is a plain volume path (not a content:// SAF tree) — an
@@ -1078,7 +1112,7 @@ class DownloadManager extends ChangeNotifier with WidgetsBindingObserver {
         await destDir.create(recursive: true);
         final mp4 =
             '${destDir.path}/${_withExt(tsPath.split('/').last, 'mp4')}';
-        if (await _remuxToMp4(tsPath, mp4)) {
+        if (await _remuxToMp4(tsPath, mp4, extraAudio: extraAudio)) {
           try {
             await File(tsPath).delete();
           } catch (_) {}
@@ -1103,7 +1137,9 @@ class DownloadManager extends ChangeNotifier with WidgetsBindingObserver {
       await docsDir.create(recursive: true);
       final mp4 =
           '${docsDir.path}/${_withExt(tsPath.split('/').last, 'mp4')}';
-      final remuxed = mp4 != tsPath && await _remuxToMp4(tsPath, mp4);
+      final remuxed =
+          mp4 != tsPath &&
+          await _remuxToMp4(tsPath, mp4, extraAudio: extraAudio);
       debugPrint(
         '[dl] HLS finalize: ${remuxed ? 'remuxed to mp4' : 'kept .ts'}',
       );
@@ -1472,6 +1508,23 @@ class DownloadManager extends ChangeNotifier with WidgetsBindingObserver {
   };
 
   // ── Controls ───────────────────────────────────────────────────────────────
+
+  Future<void> pauseAll(Iterable<DownloadRecord> records) async {
+    for (final r in records) {
+      if (r.status == DownloadStatus.downloading ||
+          r.status == DownloadStatus.queued) {
+        await pause(r);
+      }
+    }
+  }
+
+  Future<void> resumeAll(Iterable<DownloadRecord> records) async {
+    for (final r in records) {
+      if (r.status == DownloadStatus.paused) {
+        await resume(r);
+      }
+    }
+  }
 
   Future<void> pause(DownloadRecord rec) async {
     if (rec.isTorrent) {
@@ -2025,8 +2078,10 @@ class DownloadManager extends ChangeNotifier with WidgetsBindingObserver {
       _box.put(rec.id, rec.toMap());
     }
     final delta = (rec.progress - (prev?.progress ?? -1)).abs();
-    final notifyGap = isPlaybackActive ? 1800 : 1200;
-    if (delta >= 0.01 && now - _lastProgressNotifyMs >= notifyGap) {
+    final bytesChanged = rec.bytesDownloaded != prev?.bytesDownloaded;
+    final notifyGap = isPlaybackActive ? 1400 : 450;
+    if ((delta >= 0.005 || bytesChanged) &&
+        now - _lastProgressNotifyMs >= notifyGap) {
       _lastProgressNotifyMs = now;
       _deferredNotifyWhilePlaying = false;
       notifyListeners();

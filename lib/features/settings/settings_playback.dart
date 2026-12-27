@@ -1260,6 +1260,16 @@ class _PlaybackSettingsScreenState extends State<PlaybackSettingsScreen> {
                     if (mounted) setState(() {});
                   },
                 ),
+                _toggleRow(
+                  icon: Icons.volume_up_rounded,
+                  title: 'Volume boost',
+                  subtitle: 'Allow volume slide up to 200% above system max',
+                  value: _prefs.volumeBoost > 100,
+                  onChanged: (v) async {
+                    await _prefs.setVolumeBoost(v ? 150 : 100);
+                    if (mounted) setState(() {});
+                  },
+                ),
               ],
             ),
           ],

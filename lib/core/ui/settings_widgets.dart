@@ -154,18 +154,16 @@ class SettingsTile extends StatelessWidget {
     Widget leading =
         this.leading ??
         Container(
-          width: 34,
-          height: 34,
+          width: 36,
+          height: 36,
           alignment: Alignment.center,
           decoration: BoxDecoration(
-            color: accented
-                ? AppColors.accent.withValues(alpha: 0.14)
-                : Colors.white.withValues(alpha: 0.08),
-            borderRadius: BorderRadius.circular(10),
+            shape: BoxShape.circle,
+            color: AppColors.accent.withValues(alpha: accented ? 0.20 : 0.14),
           ),
           child: Icon(
             icon,
-            color: accented ? AppColors.accent : AppColors.textSecondary,
+            color: AppColors.accent,
             size: 19,
           ),
         );

@@ -206,6 +206,49 @@ class HlsDownloader {
   /// unreachable rendition, or a segment that fails all return what was
   /// gathered so far rather than failing the download. Subtitles are a bonus
   /// on top of a video that already downloaded fine.
+  Future<List<String>> downloadAudioTracks(
+    String masterUrl,
+    Map<String, String> headers,
+    String baseOutputPath, {
+    bool Function()? canceled,
+    int? connections,
+  }) async {
+    final paths = <String>[];
+    try {
+      final master = await _fetchText(masterUrl, headers);
+      if (master == null) return paths;
+      final renditions = parseHlsAudioRenditions(master, masterUrl);
+      if (renditions.isEmpty) return paths;
+      final seenUris = <String>{};
+      for (var i = 0; i < renditions.length; i++) {
+        if (canceled?.call() ?? false) break;
+        final r = renditions[i];
+        if (!seenUris.add(r.uri)) continue;
+        final audioOut = '${baseOutputPath}_audio_$i.ts';
+        final err = await download(
+          url: r.uri,
+          outputPath: audioOut,
+          headers: headers,
+          preferredQuality: 'best',
+          onProgress: (_) {},
+          canceled: canceled ?? () => false,
+          connections: connections,
+        );
+        if (err == null) {
+          paths.add(audioOut);
+        } else {
+          try {
+            final f = File(audioOut);
+            if (await f.exists()) await f.delete();
+          } catch (_) {}
+        }
+      }
+    } catch (_) {
+      // Best-effort: video already downloaded cleanly.
+    }
+    return paths;
+  }
+
   Future<List<({String lang, String label, bool isDefault, String vtt})>>
   fetchSubtitleTracks(
     String masterUrl,

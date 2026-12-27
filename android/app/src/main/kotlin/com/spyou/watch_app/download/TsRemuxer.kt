@@ -35,24 +35,22 @@ object TsRemuxer {
 
     private const val TAG = "TsRemuxer"
 
-    fun remux(inputPath: String, outputPath: String): Boolean {
+    fun remux(inputPath: String, outputPath: String, extraInputs: List<String> = emptyList()): Boolean {
         var extractor: MediaExtractor? = null
+        val extraExtractors = mutableListOf<MediaExtractor>()
         var muxer: MediaMuxer? = null
         var started = false
         var ok = false
         var samples = 0
         var seams = 0
         try {
-            Log.i(TAG, "remux ${File(inputPath).length()} B -> $outputPath")
+            Log.i(TAG, "remux ${File(inputPath).length()} B (+${extraInputs.size} extra) -> $outputPath")
             extractor = MediaExtractor().apply { setDataSource(inputPath) }
             val trackCount = extractor.trackCount
             if (trackCount == 0) return false
 
             muxer = MediaMuxer(outputPath, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
 
-            // extractor track index -> muxer track index. Skip a track whose codec
-            // MP4 can't hold rather than failing the whole file; but if nothing
-            // could be added, bail so we keep the .ts.
             val indexMap = HashMap<Int, Int>()
             var maxInputSize = 512 * 1024
             for (i in 0 until trackCount) {
@@ -65,87 +63,105 @@ object TsRemuxer {
                     indexMap[i] = muxer.addTrack(format)
                     extractor.selectTrack(i)
                 } catch (e: Exception) {
-                    // Unsupported-in-MP4 track — leave it unselected/unmapped.
                     Log.w(TAG, "addTrack[$i] mime=$mime unsupported: ${e.message}")
                 }
             }
             if (indexMap.isEmpty()) { Log.w(TAG, "no addable tracks -> keep .ts"); return false }
 
+            val extraTrackMaps = mutableListOf<Pair<MediaExtractor, Map<Int, Int>>>()
+            for (extraPath in extraInputs) {
+                val ex = runCatching { MediaExtractor().apply { setDataSource(extraPath) } }.getOrNull() ?: continue
+                val map = HashMap<Int, Int>()
+                for (i in 0 until ex.trackCount) {
+                    val format = ex.getTrackFormat(i)
+                    val mime = format.getString(MediaFormat.KEY_MIME).orEmpty()
+                    if (!mime.startsWith("audio/")) continue
+                    if (format.containsKey(MediaFormat.KEY_MAX_INPUT_SIZE)) {
+                        maxInputSize = maxOf(maxInputSize, format.getInteger(MediaFormat.KEY_MAX_INPUT_SIZE))
+                    }
+                    try {
+                        map[i] = muxer.addTrack(format)
+                        ex.selectTrack(i)
+                    } catch (e: Exception) {
+                        Log.w(TAG, "extra addTrack[$i] mime=$mime unsupported: ${e.message}")
+                    }
+                }
+                if (map.isNotEmpty()) {
+                    extraExtractors += ex
+                    extraTrackMaps += ex to map
+                } else {
+                    runCatching { ex.release() }
+                }
+            }
+
             muxer.start()
             started = true
 
-            // One-sample buffer. TS usually omits KEY_MAX_INPUT_SIZE, so start
-            // generous (a 1080p keyframe easily tops 512 KB) and grow-and-retry if
-            // a single sample is still bigger — the previous fix aborted the whole
-            // remux on the first oversized I-frame.
             var bufCap = maxOf(maxInputSize, 4 * 1024 * 1024).coerceAtMost(32 * 1024 * 1024)
             var buffer = ByteBuffer.allocateDirect(bufCap)
             val info = MediaCodec.BufferInfo()
-            // Per extractor-track PTS bookkeeping. H.264 B-frame reordering makes
-            // the presentation timestamp dip a few frames (<0.2s) between adjacent
-            // samples — that's normal and MediaMuxer stores it as a composition
-            // offset, so we pass it straight through. Only a REAL discontinuity (a
-            // source that resets PTS mid-stream) jumps backwards by seconds; there
-            // we re-base so the track continues just past what we've emitted.
-            val discontinuityUs = 1_000_000L // 1s — far above any B-frame dip
-            val forwardJumpUs = 5_000_000L // 5s — rebase large forward PTS gaps
+            val discontinuityUs = 1_000_000L
+            val forwardJumpUs = 5_000_000L
             val seamGapUs = 33_000L
-            val hasSegMax = BooleanArray(trackCount)
-            val segMaxRaw = LongArray(trackCount) // max raw PTS since last (re)base
-            val offset = LongArray(trackCount)    // added to raw PTS
-            val maxOut = LongArray(trackCount)    // max output PTS emitted
-            while (true) {
-                val sampleTrack = extractor.sampleTrackIndex
-                if (sampleTrack < 0) break
-                val muxTrack = indexMap[sampleTrack]
-                if (muxTrack == null) { extractor.advance(); continue }
-                // Read the sample; if this one doesn't fit, grow the buffer and
-                // retry rather than aborting the file.
-                var size: Int
+
+            fun pumpExtractor(ex: MediaExtractor, count: Int, map: Map<Int, Int>) {
+                val hasSegMax = BooleanArray(count)
+                val segMaxRaw = LongArray(count)
+                val offset = LongArray(count)
+                val maxOut = LongArray(count)
                 while (true) {
-                    try { size = extractor.readSampleData(buffer, 0); break }
-                    catch (e: IllegalArgumentException) {
-                        if (bufCap >= 32 * 1024 * 1024) throw e
-                        bufCap = (bufCap * 2).coerceAtMost(32 * 1024 * 1024)
-                        buffer = ByteBuffer.allocateDirect(bufCap)
-                        Log.w(TAG, "grew sample buffer to $bufCap")
+                    val sampleTrack = ex.sampleTrackIndex
+                    if (sampleTrack < 0) break
+                    val muxTrack = map[sampleTrack]
+                    if (muxTrack == null) { ex.advance(); continue }
+                    var size: Int
+                    while (true) {
+                        try { size = ex.readSampleData(buffer, 0); break }
+                        catch (e: IllegalArgumentException) {
+                            if (bufCap >= 32 * 1024 * 1024) throw e
+                            bufCap = (bufCap * 2).coerceAtMost(32 * 1024 * 1024)
+                            buffer = ByteBuffer.allocateDirect(bufCap)
+                            Log.w(TAG, "grew sample buffer to $bufCap")
+                        }
                     }
-                }
-                if (size < 0) break
-                val raw = extractor.sampleTime
-                val pts: Long
-                if (raw < 0) {
-                    // Unknown timestamp — keep the timeline moving forward.
-                    pts = maxOut[sampleTrack] + seamGapUs
-                } else {
-                    if (hasSegMax[sampleTrack] &&
-                        (raw < segMaxRaw[sampleTrack] - discontinuityUs ||
-                            raw > segMaxRaw[sampleTrack] + forwardJumpUs)
-                    ) {
-                        // Real backwards or large forward jump: re-base past last emitted PTS
-                        // so concatenated segments never create multi-minute skipped gaps.
-                        offset[sampleTrack] = maxOut[sampleTrack] + seamGapUs - raw
-                        segMaxRaw[sampleTrack] = raw
-                        seams++
+                    if (size < 0) break
+                    val raw = ex.sampleTime
+                    val pts: Long
+                    if (raw < 0) {
+                        pts = maxOut[sampleTrack] + seamGapUs
                     } else {
-                        segMaxRaw[sampleTrack] = if (hasSegMax[sampleTrack]) maxOf(segMaxRaw[sampleTrack], raw) else raw
-                        hasSegMax[sampleTrack] = true
+                        if (hasSegMax[sampleTrack] &&
+                            (raw < segMaxRaw[sampleTrack] - discontinuityUs ||
+                                raw > segMaxRaw[sampleTrack] + forwardJumpUs)
+                        ) {
+                            offset[sampleTrack] = maxOut[sampleTrack] + seamGapUs - raw
+                            segMaxRaw[sampleTrack] = raw
+                            seams++
+                        } else {
+                            segMaxRaw[sampleTrack] = if (hasSegMax[sampleTrack]) maxOf(segMaxRaw[sampleTrack], raw) else raw
+                            hasSegMax[sampleTrack] = true
+                        }
+                        pts = raw + offset[sampleTrack]
                     }
-                    pts = raw + offset[sampleTrack]
+                    if (pts > maxOut[sampleTrack]) maxOut[sampleTrack] = pts
+                    info.offset = 0
+                    info.size = size
+                    info.presentationTimeUs = pts
+                    info.flags =
+                        if (ex.sampleFlags and MediaExtractor.SAMPLE_FLAG_SYNC != 0) {
+                            MediaCodec.BUFFER_FLAG_KEY_FRAME
+                        } else {
+                            0
+                        }
+                    muxer.writeSampleData(muxTrack, buffer, info)
+                    ex.advance()
+                    samples++
                 }
-                if (pts > maxOut[sampleTrack]) maxOut[sampleTrack] = pts
-                info.offset = 0
-                info.size = size
-                info.presentationTimeUs = pts
-                info.flags =
-                    if (extractor.sampleFlags and MediaExtractor.SAMPLE_FLAG_SYNC != 0) {
-                        MediaCodec.BUFFER_FLAG_KEY_FRAME
-                    } else {
-                        0
-                    }
-                muxer.writeSampleData(muxTrack, buffer, info)
-                extractor.advance()
-                samples++
+            }
+
+            pumpExtractor(extractor, trackCount, indexMap)
+            for ((ex, map) in extraTrackMaps) {
+                pumpExtractor(ex, ex.trackCount, map)
             }
             ok = true
         } catch (e: Throwable) {
@@ -155,6 +171,7 @@ object TsRemuxer {
             if (started) { try { muxer?.stop() } catch (e: Throwable) { Log.w(TAG, "muxer.stop threw: ${e.message}"); ok = false } }
             try { muxer?.release() } catch (_: Throwable) {}
             try { extractor?.release() } catch (_: Throwable) {}
+            for (ex in extraExtractors) { try { ex.release() } catch (_: Throwable) {} }
             if (!ok) { try { File(outputPath).delete() } catch (_: Throwable) {} }
         }
         Log.i(TAG, "remux ok=$ok samples=$samples seams=$seams out=${File(outputPath).length()} B")

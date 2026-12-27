@@ -196,7 +196,7 @@ class MangayomiProvider implements BaseProvider, ReadingProvider {
             PageImage(
               url: page.url,
               headers: _mergeHeaders(
-                page.headers,
+                MangayomiMapping.imageHeaders(source, page.headers),
                 headersByHost[Uri.tryParse(page.url)?.host] ?? const {},
               ),
             ),
@@ -294,6 +294,24 @@ class MangayomiProvider implements BaseProvider, ReadingProvider {
 }
 
 abstract final class MangayomiMapping {
+  static Map<String, String>? imageHeaders(
+    MangayomiSource source, [
+    Map<String, String>? extra,
+  ]) {
+    final h = <String, String>{...?extra};
+    final hasReferer = h.keys.any((k) => k.toLowerCase() == 'referer');
+    if (!hasReferer && source.baseUrl.toString().isNotEmpty) {
+      h['Referer'] = source.baseUrl.toString();
+    }
+    final hasUa = h.keys.any((k) => k.toLowerCase() == 'user-agent');
+    if (!hasUa) {
+      h['User-Agent'] =
+          'Mozilla/5.0 (Linux; Android 13; Mobile) AppleWebKit/537.36 '
+          '(KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36';
+    }
+    return h.isEmpty ? null : h;
+  }
+
   static MediaItem item(
     MangayomiSource source,
     MManga manga,
@@ -304,6 +322,7 @@ abstract final class MangayomiMapping {
       id: url,
       title: manga.name ?? '',
       cover: _resolveNullable(source, manga.imageUrl),
+      coverHeaders: imageHeaders(source),
       url: url,
       type: type,
       sourceId: source.key,
@@ -322,6 +341,7 @@ abstract final class MangayomiMapping {
     id: manga.link ?? requestedUrl,
     title: manga.name ?? '',
     cover: _resolveNullable(source, manga.imageUrl),
+    coverHeaders: imageHeaders(source),
     url: manga.link ?? requestedUrl,
     description: manga.description,
     status: _status(manga.status) ?? MediaStatus.unknown,

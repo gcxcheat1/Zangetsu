@@ -472,21 +472,34 @@ class AniyomiBridge(
                             // like Aniyomi), PLUS a hidden `proxyUrl`. The player uses the direct
                             // url first and only swaps to `proxyUrl` if a Cloudflare-walled stream
                             // won't start — no duplicate "· proxy" entries in the picker.
+                            val sourceHeaders = (src as? AnimeHttpSource)?.headers
                             val arr = JSONArray()
                             videos.forEach { v ->
                                 val rawUrl = v.videoUrl ?: v.url
                                 val headersMap: Map<String, String> = buildMap {
+                                    sourceHeaders?.let { h ->
+                                        for (i in 0 until h.size) put(h.name(i), h.value(i))
+                                    }
                                     v.headers?.let { h ->
                                         for (i in 0 until h.size) put(h.name(i), h.value(i))
                                     }
                                 }
                                 val proxiedUrl = AniyomiVideoProxy.proxyUrl(sourceId, rawUrl, headersMap)
-                                val json = AniyomiJson.videoToJson(v) // direct url + headers
+                                val json = AniyomiJson.videoToJson(v, sourceHeaders) // direct url + merged headers
                                 // Audio that came as separate tracks (Re:ANIME): pair it with the
                                 // video in one master playlist so both players play the sound.
+                                val masterVideoUrl = if (headersMap.isNotEmpty()) proxiedUrl else rawUrl
+                                val masterAudio = v.audioTracks.map { t ->
+                                    val audioUrl = if (headersMap.isNotEmpty()) {
+                                        AniyomiVideoProxy.proxyUrl(sourceId, t.url, headersMap)
+                                    } else {
+                                        t.url
+                                    }
+                                    audioUrl to t.lang
+                                }
                                 com.spyou.watch_app.HlsAudioMaster.build(
-                                    rawUrl,
-                                    v.audioTracks.map { it.url to it.lang },
+                                    masterVideoUrl,
+                                    masterAudio,
                                 )?.let { json.put("videoUrl", AniyomiVideoProxy.staticPlaylistUrl(it)) }
                                 json.put("proxyUrl", proxiedUrl)
                                 arr.put(json)

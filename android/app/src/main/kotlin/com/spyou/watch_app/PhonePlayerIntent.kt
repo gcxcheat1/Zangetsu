@@ -82,6 +82,7 @@ object PhonePlayerIntent {
     const val EXTRA_STUDIO_DOCK_Y = "studioDockY"
     const val EXTRA_BOTTOM_BAR_OFFSET_X = "bottomBarOffsetX"
     const val EXTRA_BOTTOM_BAR_OFFSET_Y = "bottomBarOffsetY"
+    const val EXTRA_VOLUME_BOOST = "volumeBoost"
 
     // Reported over the channel on close, not via setResult — the phone player
     // is started with startActivity, so there is no onActivityResult to hook.

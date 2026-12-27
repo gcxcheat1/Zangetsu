@@ -134,12 +134,12 @@ object AniyomiJson {
      *   subtitleTracks — array of {url, lang}
      *   audioTracks   — array of {url, lang}
      */
-    fun videoToJson(video: Video): JSONObject = JSONObject().apply {
+    fun videoToJson(video: Video, fallbackHeaders: Headers? = null): JSONObject = JSONObject().apply {
         // Video.videoUrl is nullable — extensions often set only Video.url (the
         // primary field). Fall back to url so the stream is never empty.
         put("videoUrl", video.videoUrl ?: video.url)
         put("videoTitle", video.videoTitle)
-        put("headers", headersToJsonObject(video))
+        put("headers", headersToJsonObject(video, fallbackHeaders))
         put("subtitleTracks", tracksToJsonArray(video.subtitleTracks))
         put("audioTracks", tracksToJsonArray(video.audioTracks))
     }
@@ -195,8 +195,15 @@ object AniyomiJson {
      * object. The contract requires a JSON *object* (not a list of pairs) so that
      * Dart can do `headers['Referer']` directly.
      */
-    private fun headersToJsonObject(video: Video): JSONObject {
-        return video.headers?.let { headersToJsonObject(it) } ?: JSONObject()
+    private fun headersToJsonObject(video: Video, fallbackHeaders: Headers? = null): JSONObject {
+        val obj = JSONObject()
+        fallbackHeaders?.let { h ->
+            for (i in 0 until h.size) obj.put(h.name(i), h.value(i))
+        }
+        video.headers?.let { h ->
+            for (i in 0 until h.size) obj.put(h.name(i), h.value(i))
+        }
+        return obj
     }
 
     /**

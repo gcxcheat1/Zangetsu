@@ -689,6 +689,7 @@ class MainActivity : AppCompatActivity(), FlutterEngineConfigurator {
                     "remuxTsToMp4" -> {
                         val input = call.argument<String>("input")
                         val output = call.argument<String>("output")
+                        val extraAudio = call.argument<List<String>>("extraAudio") ?: emptyList()
                         if (input.isNullOrEmpty() || output.isNullOrEmpty()) {
                             result.error("BAD_ARGS", "input/output required", null)
                         } else {
@@ -696,7 +697,7 @@ class MainActivity : AppCompatActivity(), FlutterEngineConfigurator {
                                 android.os.Process.setThreadPriority(
                                     android.os.Process.THREAD_PRIORITY_MORE_FAVORABLE,
                                 )
-                                val ok = com.spyou.watch_app.download.TsRemuxer.remux(input, output)
+                                val ok = com.spyou.watch_app.download.TsRemuxer.remux(input, output, extraAudio)
                                 runOnUiThread { result.success(ok) }
                             }.start()
                         }

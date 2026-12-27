@@ -155,6 +155,9 @@ int? phoneWatchActionIndex(
 /// explicit MIME ExoPlayer builds the wrong MediaSource and never starts.
 String? phoneMimeFor(VideoSource source) {
   final u = source.url.toLowerCase();
+  if (u.startsWith('file://') || u.startsWith('content://') || u.startsWith('/')) {
+    return u.contains('.m3u8') ? 'application/x-mpegURL' : null;
+  }
   if (source.container == SourceContainer.hls || u.contains('.m3u8')) {
     return 'application/x-mpegURL';
   }
@@ -274,6 +277,7 @@ Map<String, dynamic> phonePlayerArgs({
   double studioDockY = 0.0,
   int bottomBarOffsetX = 0,
   int bottomBarOffsetY = 0,
+  int volumeBoost = 100,
   required bool softwareDecoding,
   String? decoderMode,
   bool nativeCacheEnabled = false,
@@ -347,6 +351,7 @@ Map<String, dynamic> phonePlayerArgs({
     'studioDockY': studioDockY,
     'bottomBarOffsetX': bottomBarOffsetX,
     'bottomBarOffsetY': bottomBarOffsetY,
+    'volumeBoost': volumeBoost,
     'softwareDecoding': softwareDecoding,
     'decoderMode': decoderMode ?? (softwareDecoding ? 'sw' : 'auto'),
     'nativeCacheEnabled': nativeCacheEnabled,
@@ -807,6 +812,7 @@ class PhoneNativePlayer {
       studioDockY: prefs.studioDockY,
       bottomBarOffsetX: prefs.playerBottomBarOffsetX,
       bottomBarOffsetY: prefs.playerBottomBarOffsetY,
+      volumeBoost: prefs.volumeBoost,
       softwareDecoding: prefs.videoDecoder == 'sw',
       decoderMode: prefs.videoDecoder,
       nativeCacheEnabled: prefs.phoneNativeCacheEnabled,

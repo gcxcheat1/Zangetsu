@@ -94,13 +94,20 @@ Future<({List<Episode> episodes, int startIndex})> downloadedSiblingQueue({
 }
 
 VideoSource downloadedVideoSource(DownloadRecord record) {
-  final path = record.filePath;
-  if (path == null || path.isEmpty) {
+  final raw = record.filePath;
+  if (raw == null || raw.isEmpty) {
     throw ArgumentError.value(record.filePath, 'record.filePath');
   }
+  final uri = raw.startsWith('/') ? Uri.file(raw).toString() : raw;
+  final lower = raw.toLowerCase();
+  final container = lower.endsWith('.m3u8')
+      ? SourceContainer.hls
+      : lower.endsWith('.mp4') || lower.endsWith('.m4v')
+          ? SourceContainer.mp4
+          : SourceContainer.unknown;
   return VideoSource(
-    url: path,
-    container: SourceContainer.mp4,
+    url: uri,
+    container: container,
     subtitles: [
       for (final subtitle in record.subtitles)
         Subtitle(

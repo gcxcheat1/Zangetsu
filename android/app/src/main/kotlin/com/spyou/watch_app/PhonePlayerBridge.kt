@@ -361,6 +361,10 @@ object PhonePlayerBridge {
                 (call.argument<Number>("bottomBarOffsetY") ?: 0).toInt(),
             )
             i.putExtra(
+                PhonePlayerIntent.EXTRA_VOLUME_BOOST,
+                (call.argument<Number>("volumeBoost") ?: 100).toInt().coerceIn(100, 200),
+            )
+            i.putExtra(
                 PhonePlayerIntent.EXTRA_SW_DECODE,
                 call.argument<Boolean>("softwareDecoding") ?: false,
             )

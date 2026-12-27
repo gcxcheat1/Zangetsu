@@ -151,6 +151,9 @@ class PhonePlayerActivity : Activity() {
     private var akatsukiZoomPct = 100
     private var bottomBarOffsetXDp = 0
     private var bottomBarOffsetYDp = 0
+    private var volumeBoostPref = 100
+    private var currentVolumePct = -1f
+    private var loudnessEnhancer: android.media.audiofx.LoudnessEnhancer? = null
     private lateinit var quickActions: ViewGroup
     private lateinit var btnPlay: android.widget.ImageView
     private lateinit var seek: android.widget.SeekBar
@@ -727,6 +730,7 @@ class PhonePlayerActivity : Activity() {
         akatsukiDesign = intent.getBooleanExtra(PhonePlayerIntent.EXTRA_AKATSUKI_DESIGN, false)
         bottomBarOffsetXDp = intent.getIntExtra(PhonePlayerIntent.EXTRA_BOTTOM_BAR_OFFSET_X, 0).coerceIn(-60, 60)
         bottomBarOffsetYDp = intent.getIntExtra(PhonePlayerIntent.EXTRA_BOTTOM_BAR_OFFSET_Y, 0).coerceIn(-12, 80)
+        volumeBoostPref = intent.getIntExtra(PhonePlayerIntent.EXTRA_VOLUME_BOOST, 100).coerceIn(100, 200)
 
         bindWatchInfo()
         updateOrientationLayout()
@@ -912,6 +916,10 @@ class PhonePlayerActivity : Activity() {
         applySubtitleStyle()
         exo.playbackParameters =
             PlaybackParameters(intent.getFloatExtra(PhonePlayerIntent.EXTRA_SPEED, 1f))
+        if (volumeBoostPref > 100) {
+            currentVolumePct = volumeBoostPref.toFloat()
+            applyLoudnessBoost(currentVolumePct)
+        }
 
         if (url.isEmpty()) {
             // No pre-resolved stream: the loading screen is already up and the
@@ -2103,7 +2111,11 @@ class PhonePlayerActivity : Activity() {
             .setConnectTimeoutMs(10_000)
             .setReadTimeoutMs(12_000)
         if (headers.isNotEmpty()) httpFactory.setDefaultRequestProperties(headers)
-        val builder = MediaItem.Builder().setUri(url)
+        val builder = if (url.startsWith("/")) {
+            MediaItem.Builder().setUri(android.net.Uri.fromFile(java.io.File(url)))
+        } else {
+            MediaItem.Builder().setUri(url)
+        }
         if (!mime.isNullOrEmpty()) builder.setMimeType(mime)
         if (subs.isNotEmpty()) builder.setSubtitleConfigurations(subs)
         // DefaultDataSource picks the reader off the scheme, so a downloaded
@@ -4183,6 +4195,22 @@ class PhonePlayerActivity : Activity() {
     }
 
     // ── Vertical slide: left = brightness, right = volume (MX-style) ───────
+    private fun applyLoudnessBoost(pct: Float) {
+        val p = player ?: return
+        if (pct <= 100f) {
+            runCatching { loudnessEnhancer?.enabled = false }
+            return
+        }
+        val gainMb = (((pct - 100f).coerceIn(0f, 100f) / 100f) * 1200f).toInt()
+        runCatching {
+            val le = loudnessEnhancer ?: android.media.audiofx.LoudnessEnhancer(p.audioSessionId).also {
+                loudnessEnhancer = it
+            }
+            le.setTargetGain(gainMb)
+            le.enabled = true
+        }
+    }
+
     private fun startVSlide(x: Float) {
         val w = vWidth()
         if (w <= 0) {
@@ -4196,9 +4224,14 @@ class PhonePlayerActivity : Activity() {
                 val attr = window.attributes.screenBrightness
                 if (attr >= 0) attr else systemBrightness()
             } else {
+                val maxPct = if (volumeBoostPref > 100) 200f else 100f
                 val audio = getSystemService(AUDIO_SERVICE) as AudioManager
-                audio.getStreamVolume(AudioManager.STREAM_MUSIC).toFloat() /
-                    audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1)
+                val maxVol = audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1)
+                val sysPct = (audio.getStreamVolume(AudioManager.STREAM_MUSIC).toFloat() / maxVol) * 100f
+                if (currentVolumePct < 0f) {
+                    currentVolumePct = if (volumeBoostPref > 100 && sysPct >= 95f) volumeBoostPref.toFloat() else sysPct
+                }
+                (currentVolumePct / maxPct).coerceIn(0f, 1f)
             }
         handler.removeCallbacks(hideHud)
     }
@@ -4214,22 +4247,34 @@ class PhonePlayerActivity : Activity() {
         // Drag up (negative delta) raises the value; ~70% of the height spans
         // the full range, same feel as the MPV player.
         val v = (vStart + (downY - y) / (h * 0.7f)).coerceIn(0f, 1f)
+        val pct: Int
         if (vIsBrightness) {
             val lp = window.attributes
             lp.screenBrightness = v
             window.attributes = lp
+            pct = Math.round(v * 100)
         } else {
+            val maxPct = if (volumeBoostPref > 100) 200f else 100f
+            val pctFloat = (v * maxPct).coerceIn(0f, maxPct)
+            currentVolumePct = pctFloat
+            pct = Math.round(pctFloat)
             val audio = getSystemService(AUDIO_SERVICE) as AudioManager
-            audio.setStreamVolume(
-                AudioManager.STREAM_MUSIC,
-                kotlin.math.max(0, Math.round(v * audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC))),
-                0, // no OS volume popup; the HUD below says it instead
-            )
+            val maxVol = audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1)
+            val sysFrac = (pctFloat / 100f).coerceIn(0f, 1f)
+            val targetStep = Math.round(sysFrac * maxVol).coerceIn(0, maxVol)
+            audio.setStreamVolume(AudioManager.STREAM_MUSIC, targetStep, 0)
+            // Fine-grained player volume smoothing between hardware steps so 0–100% feels continuous.
+            player?.volume = when {
+                pctFloat <= 0f -> 0f
+                pctFloat >= 100f -> 1f
+                targetStep == 0 -> (sysFrac * maxVol).coerceIn(0.08f, 1f)
+                else -> ((sysFrac * maxVol) / targetStep).coerceIn(0.5f, 1f)
+            }
+            applyLoudnessBoost(pctFloat)
         }
-        val pct = Math.round(v * 100)
         hudLabel.text = "$pct%"
         (hudPill.findViewWithTag<TextView>("hud_icon"))?.text =
-            if (vIsBrightness) "☀" else if (pct == 0) "🔇" else "🔊"
+            if (vIsBrightness) "☀" else if (pct == 0) "🔇" else if (pct > 100) "⚡" else "🔊"
         (hudPill.layoutParams as? FrameLayout.LayoutParams)?.let { lp ->
             val targetGravity =
                 Gravity.CENTER_VERTICAL or (if (vIsBrightness) Gravity.END else Gravity.START)
@@ -4241,7 +4286,7 @@ class PhonePlayerActivity : Activity() {
         hudBar.progress = Math.round(v * 1000f)
         hudPill.visibility = View.VISIBLE
         // Haptic tick on the landmarks, like the MPV player.
-        val marks = if (vIsBrightness) intArrayOf(0, 50, 100) else intArrayOf(0, 100)
+        val marks = if (vIsBrightness) intArrayOf(0, 50, 100) else intArrayOf(0, 100, 200)
         if (lastHudPct >= 0) {
             for (b in marks) {
                 if ((lastHudPct - b) * (pct - b) <= 0 && lastHudPct != pct) {
@@ -4902,6 +4947,8 @@ class PhonePlayerActivity : Activity() {
         dockView = null
         castManager?.release()
         castManager = null
+        runCatching { loudnessEnhancer?.release() }
+        loudnessEnhancer = null
         player?.release()
         player = null
         if (engineFallbackRequested) reportClosed(finalPosition, finalDuration)
