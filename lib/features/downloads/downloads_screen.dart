@@ -1332,7 +1332,7 @@ class DownloadTile extends StatelessWidget {
                             fontSize: compact ? 14 : 14,
                             fontWeight: FontWeight.w700,
                           ),
-                          maxLines: 1,
+                          maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                         ),
                         const SizedBox(height: 4),

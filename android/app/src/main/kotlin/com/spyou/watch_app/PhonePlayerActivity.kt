@@ -607,15 +607,17 @@ class PhonePlayerActivity : Activity() {
             setTextColor(color)
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
         }
+        val accent = intent.getIntExtra(PhonePlayerIntent.EXTRA_ACCENT, getColor(R.color.phone_player_accent))
         segmentLabel = label(android.graphics.Color.WHITE)
-        segmentFill = label(android.graphics.Color.BLACK).apply {
-            setBackgroundColor(android.graphics.Color.WHITE)
+        segmentFill = label(android.graphics.Color.WHITE).apply {
+            setBackgroundColor(accent)
             addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> updateSegmentFill() }
         }
         segmentButton = FrameLayout(this).apply {
             visibility = View.GONE
             background = android.graphics.drawable.GradientDrawable().apply {
-                setColor(0xC2000000.toInt())
+                setColor(0xD9121218.toInt())
+                setStroke(dp(1), accent)
                 cornerRadius = dp(22).toFloat()
             }
             clipToOutline = true
@@ -808,6 +810,7 @@ class PhonePlayerActivity : Activity() {
             akatsukiDrawer = AkatsukiSideDrawer(
                 context = this,
                 container = controls,
+                accentColor = intent.getIntExtra(PhonePlayerIntent.EXTRA_ACCENT, getColor(R.color.phone_player_accent)),
                 callbacks = createAkatsukiDrawerCallbacks(),
             )
         }
@@ -2140,7 +2143,12 @@ class PhonePlayerActivity : Activity() {
             } else 0
             dataSource = PhonePlaybackCache.factory(upstream, url, headers, playbackDiskCache, nativeMb * 1024 * 1024)
         }
-        val sourceFactory = DefaultMediaSourceFactory(dataSource)
+        val extractorsFactory = androidx.media3.extractor.DefaultExtractorsFactory()
+            .setTsExtractorFlags(
+                androidx.media3.extractor.ts.DefaultTsPayloadReaderFactory.FLAG_ALLOW_NON_IDR_KEYFRAMES or
+                    androidx.media3.extractor.ts.DefaultTsPayloadReaderFactory.FLAG_DETECT_ACCESS_UNITS,
+            )
+        val sourceFactory = DefaultMediaSourceFactory(dataSource, extractorsFactory)
         // ClearKey DRM (CENC/DASH live channels). Same setup the TV player uses;
         // streams without keys skip this and play exactly as before.
         if (!drmKid.isNullOrEmpty() && !drmKey.isNullOrEmpty()) {

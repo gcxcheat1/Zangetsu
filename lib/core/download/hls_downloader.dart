@@ -82,6 +82,8 @@ class HlsDownloader {
     var done = 0;
     var bytesWritten = 0;
     var lastProgressMs = 0;
+    var emaBytesPerSeg = 0.0;
+    var lastStableTotal = 0;
     var failed = false;
     String? failReason;
     // Reuse a single long-lived isolate for AES-128 decryption instead of
@@ -141,10 +143,23 @@ class HlsDownloader {
             lastProgressMs = nowMs;
             onProgress(progress);
             if (onProgressBytes != null) {
-              final estimatedTotal = done > 0
-                  ? ((bytesWritten / done) * total).round()
-                  : 0;
-              onProgressBytes(progress, bytesWritten, estimatedTotal);
+              if (done > 0) {
+                final avg = bytesWritten / done;
+                emaBytesPerSeg = emaBytesPerSeg <= 0
+                    ? avg
+                    : (emaBytesPerSeg * 0.85 + avg * 0.15);
+                if (done == total) {
+                  lastStableTotal = bytesWritten;
+                } else if (done >= 4) {
+                  final nextEst = (emaBytesPerSeg * total).round();
+                  if (lastStableTotal == 0 ||
+                      (nextEst - lastStableTotal).abs() >
+                          lastStableTotal * 0.03) {
+                    lastStableTotal = nextEst;
+                  }
+                }
+              }
+              onProgressBytes(progress, bytesWritten, lastStableTotal);
             }
           }
         }

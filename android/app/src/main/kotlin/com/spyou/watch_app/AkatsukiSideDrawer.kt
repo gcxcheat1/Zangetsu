@@ -25,6 +25,7 @@ import kotlin.math.min
 class AkatsukiSideDrawer(
     private val context: Context,
     private val container: FrameLayout,
+    private val accentColor: Int = 0xFFE50914.toInt(),
     private val callbacks: Callbacks,
 ) {
     enum class Tab(val title: String) {
@@ -86,7 +87,6 @@ class AkatsukiSideDrawer(
     private val density = context.resources.displayMetrics.density
     private fun dp(v: Int): Int = (v * density + 0.5f).toInt()
 
-    private val accentColor = 0xFFE50914.toInt()
     private var currentTab: Tab? = null
 
     private val backdrop = FrameLayout(context).apply {

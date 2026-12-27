@@ -272,6 +272,9 @@ class _EpisodeDownloadSourceSheetState
     final label = _sourceName(context.l10n, s, i);
     final size = _sizes[s.url];
     final sub = [
+      if (s.kind != AudioKind.unknown) s.kind.name.toUpperCase(),
+      if (s.audioLang != null && s.audioLang!.trim().isNotEmpty)
+        s.audioLang!.trim(),
       if (s.quality != null && s.quality!.trim().isNotEmpty) s.quality!.trim(),
       hls ? context.l10n.hls : context.l10n.direct,
       if (size != null) formatApproxBytes(size.bytes),

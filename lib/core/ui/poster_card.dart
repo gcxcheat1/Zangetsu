@@ -935,10 +935,24 @@ class _PosterTag extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final upper = text.trim().toUpperCase();
+    if (upper == 'SUB DUB') {
+      return Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          _singleTag('SUB', maxWidth: maxWidth),
+          const SizedBox(width: 3),
+          _singleTag('DUB', maxWidth: maxWidth),
+        ],
+      );
+    }
+    return _singleTag(text, maxWidth: maxWidth);
+  }
+
+  Widget _singleTag(String label, {double? maxWidth}) {
+    final upper = label.trim().toUpperCase();
     final (Color bg, Color fg) = switch (upper) {
       'SUB' => (const Color(0xCC0C2D48), const Color(0xFF38BDF8)),
       'DUB' => (const Color(0xCC432807), const Color(0xFFFBBF24)),
-      'SUB DUB' => (const Color(0xCC063729), const Color(0xFF34D399)),
       _ => (Colors.black.withValues(alpha: 0.6), Colors.white),
     };
     return Container(
@@ -950,7 +964,7 @@ class _PosterTag extends StatelessWidget {
       child: ConstrainedBox(
         constraints: BoxConstraints(maxWidth: maxWidth ?? double.infinity),
         child: Text(
-          text,
+          label,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
           style: TextStyle(
