@@ -3584,9 +3584,10 @@ class PhonePlayerActivity : Activity() {
             LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
                 gravity = Gravity.CENTER_HORIZONTAL
+                minimumWidth = (60 * density).toInt()
                 background = android.graphics.drawable.GradientDrawable().apply {
                     cornerRadius = 22f * density
-                    setColor(0x73000000)
+                    setColor(0x88000000.toInt())
                 }
                 setPadding(
                     (12 * density).toInt(),
@@ -3600,6 +3601,8 @@ class PhonePlayerActivity : Activity() {
             TextView(this).apply {
                 setTextColor(android.graphics.Color.WHITE)
                 textSize = 12.5f
+                maxLines = 1
+                isSingleLine = true
                 typeface = android.graphics.Typeface.create(
                     android.graphics.Typeface.DEFAULT,
                     android.graphics.Typeface.BOLD,

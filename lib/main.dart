@@ -133,17 +133,12 @@ Future<void> main() async {
       // Home's posters out, so they reloaded on the way back. Small-RAM phones
       // keep the 80 MB floor.
       final imageCacheMb = _imageCacheBudgetMb();
-      PaintingBinding.instance.imageCache.maximumSizeBytes = imageCacheMb << 20;
-      // Cap the count too — the byte ceiling alone lets lots of small images
-      // (cast photos, credits) pile up.
-      PaintingBinding.instance.imageCache.maximumSize = imageCacheMb >= 120
-          ? 600
-          : 300;
-      // Fire the list-reveal animations promptly as items scroll in — the
-      // detector defaults to a 500ms batch interval, which would blank-flash each
-      // card before it reveals.
+      PaintingBinding.instance.imageCache.maximumSizeBytes =
+          (imageCacheMb.clamp(48, 80)) << 20;
+      PaintingBinding.instance.imageCache.maximumSize = 240;
+      // Fire the list-reveal animations without excessive per-frame polling.
       VisibilityDetectorController.instance.updateInterval = const Duration(
-        milliseconds: 80,
+        milliseconds: 180,
       );
       // Firebase Analytics. Guarded so a build without google-services.json (or a
       // device without Play Services) still boots — analytics just stays off.

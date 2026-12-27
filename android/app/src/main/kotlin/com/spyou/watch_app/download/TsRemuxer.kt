@@ -53,20 +53,29 @@ object TsRemuxer {
 
             val indexMap = HashMap<Int, Int>()
             var maxInputSize = 512 * 1024
+            var audioTracksExpected = 0
+            var audioTracksAdded = 0
             for (i in 0 until trackCount) {
                 val format = extractor.getTrackFormat(i)
-                val mime = format.getString(MediaFormat.KEY_MIME)
+                val mime = format.getString(MediaFormat.KEY_MIME).orEmpty()
+                val isAudio = mime.startsWith("audio/")
+                if (isAudio) audioTracksExpected++
                 if (format.containsKey(MediaFormat.KEY_MAX_INPUT_SIZE)) {
                     maxInputSize = maxOf(maxInputSize, format.getInteger(MediaFormat.KEY_MAX_INPUT_SIZE))
                 }
                 try {
                     indexMap[i] = muxer.addTrack(format)
                     extractor.selectTrack(i)
+                    if (isAudio) audioTracksAdded++
                 } catch (e: Exception) {
                     Log.w(TAG, "addTrack[$i] mime=$mime unsupported: ${e.message}")
                 }
             }
             if (indexMap.isEmpty()) { Log.w(TAG, "no addable tracks -> keep .ts"); return false }
+            if (audioTracksExpected > 0 && audioTracksAdded < audioTracksExpected) {
+                Log.w(TAG, "dropped audio track ($audioTracksAdded/$audioTracksExpected) -> keep .ts")
+                return false
+            }
 
             val extraTrackMaps = mutableListOf<Pair<MediaExtractor, Map<Int, Int>>>()
             for (extraPath in extraInputs) {

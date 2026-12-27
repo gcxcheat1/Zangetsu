@@ -434,12 +434,13 @@ class _Backdrop extends StatelessWidget {
             imageUrl: cover!.cover!,
             cacheManager: AppImageCache.manager,
             httpHeaders: cover!.coverHeaders,
+            memCacheWidth: 160,
             fit: BoxFit.cover,
           )
         else
           Container(color: AppColors.surface),
         BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: 40, sigmaY: 40),
+          filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
           child: Container(color: Colors.black.withValues(alpha: 0.1)),
         ),
         DecoratedBox(

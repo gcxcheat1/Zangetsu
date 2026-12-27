@@ -95,23 +95,15 @@ class FakeFrost extends StatelessWidget {
           borderRadius: r,
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withValues(alpha: 0.35),
-              blurRadius: 24,
-              offset: const Offset(0, 6),
+              color: Colors.black.withValues(alpha: 0.32),
+              blurRadius: 16,
+              offset: const Offset(0, 4),
             ),
           ],
         ),
         child: ClipRRect(
           borderRadius: r,
-          child: blur
-              ? BackdropFilter(
-                  filter: ImageFilter.blur(
-                    sigmaX: blurSigma,
-                    sigmaY: blurSigma,
-                  ),
-                  child: surface,
-                )
-              : surface,
+          child: surface,
         ),
       ),
     );
